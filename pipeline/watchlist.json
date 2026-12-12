@@ -4,470 +4,386 @@
       "label": "Norges Bank Investment Management (Norway)",
       "category": "sovereign_wealth",
       "edgar_name_hint": "NORGES BANK",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "GIC (Singapore)",
-      "category": "sovereign_wealth",
-      "edgar_name_hint": "GIC PRIVATE",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1374170,
+      "edgar_name": "NORGES BANK"
     },
     {
       "label": "Temasek Holdings (Singapore)",
       "category": "sovereign_wealth",
       "edgar_name_hint": "TEMASEK HOLDINGS",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1021944,
+      "edgar_name": "Temasek Holdings (Private) Ltd"
     },
     {
       "label": "Public Investment Fund (Saudi Arabia)",
       "category": "sovereign_wealth",
       "edgar_name_hint": "PUBLIC INVESTMENT FUND",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "China Investment Corporation",
-      "category": "sovereign_wealth",
-      "edgar_name_hint": "CHINA INVESTMENT CORP",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Qatar Investment Authority",
-      "category": "sovereign_wealth",
-      "edgar_name_hint": "QATAR INVESTMENT AUTHORITY",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Abu Dhabi Investment Authority",
-      "category": "sovereign_wealth",
-      "edgar_name_hint": "ABU DHABI INVESTMENT AUTHORITY",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Kuwait Investment Authority",
-      "category": "sovereign_wealth",
-      "edgar_name_hint": "KUWAIT INVESTMENT AUTHORITY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1767640,
+      "edgar_name": "PUBLIC INVESTMENT FUND"
     },
     {
       "label": "Mubadala Investment Company (Abu Dhabi)",
       "category": "sovereign_wealth",
       "edgar_name_hint": "MUBADALA",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Hong Kong Monetary Authority",
-      "category": "sovereign_wealth",
-      "edgar_name_hint": "HONG KONG MONETARY AUTHORITY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1704268,
+      "edgar_name": "Mubadala Investment Co PJSC"
     },
     {
       "label": "Alaska Permanent Fund",
       "category": "sovereign_wealth",
       "edgar_name_hint": "ALASKA PERMANENT FUND",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1582681,
+      "edgar_name": "Alaska Permanent Fund Corp"
+    },
+    {
+      "label": "Abu Dhabi Investment Council",
+      "category": "sovereign_wealth",
+      "edgar_name_hint": "ABU DHABI INVESTMENT COUNCIL",
+      "cik": 1814011,
+      "edgar_name": "Abu Dhabi Investment Council Co P.J.S.C"
     },
     {
       "label": "CalPERS",
       "category": "public_pension",
       "edgar_name_hint": "CALIFORNIA PUBLIC EMPLOYEES RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 919079,
+      "edgar_name": "CALIFORNIA PUBLIC EMPLOYEES RETIREMENT SYSTEM"
     },
     {
       "label": "CalSTRS",
       "category": "public_pension",
       "edgar_name_hint": "CALIFORNIA STATE TEACHERS RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1081019,
+      "edgar_name": "CALIFORNIA STATE TEACHERS RETIREMENT SYSTEM"
     },
     {
       "label": "New York State Common Retirement Fund",
       "category": "public_pension",
       "edgar_name_hint": "NEW YORK STATE COMMON RETIREMENT FUND",
-      "cik": null,
-      "edgar_name": null
+      "cik": 810265,
+      "edgar_name": "NEW YORK STATE COMMON RETIREMENT FUND"
     },
     {
       "label": "New York State Teachers' Retirement System",
       "category": "public_pension",
       "edgar_name_hint": "NEW YORK STATE TEACHERS RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 314969,
+      "edgar_name": "NEW YORK STATE TEACHERS RETIREMENT SYSTEM"
     },
     {
       "label": "Florida State Board of Administration",
       "category": "public_pension",
       "edgar_name_hint": "FLORIDA RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 938076,
+      "edgar_name": "STATE BOARD OF ADMINISTRATION OF FLORIDA RETIREMENT SYSTEM"
     },
     {
       "label": "Teacher Retirement System of Texas",
       "category": "public_pension",
       "edgar_name_hint": "TEACHER RETIREMENT SYSTEM OF TEXAS",
-      "cik": null,
-      "edgar_name": null
+      "cik": 796848,
+      "edgar_name": "TEACHER RETIREMENT SYSTEM OF TEXAS"
     },
     {
       "label": "Ohio Public Employees Retirement System",
       "category": "public_pension",
       "edgar_name_hint": "PUBLIC EMPLOYEES RETIREMENT SYSTEM OF OHIO",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "State Teachers Retirement System of Ohio",
-      "category": "public_pension",
-      "edgar_name_hint": "STATE TEACHERS RETIREMENT SYSTEM OF OHIO",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1007280,
+      "edgar_name": "PUBLIC EMPLOYEES RETIREMENT SYSTEM OF OHIO"
     },
     {
       "label": "School Employees Retirement System of Ohio",
       "category": "public_pension",
-      "edgar_name_hint": "SCHOOL EMPLOYEES RETIREMENT SYSTEM OF OHIO",
-      "cik": null,
-      "edgar_name": null
+      "edgar_name_hint": "SCHOOL EMPLOYEES RETIREMENT BOARD OF OHIO",
+      "cik": 315024,
+      "edgar_name": "SCHOOL EMPLOYEES RETIREMENT BOARD OF OHIO"
     },
     {
       "label": "State of Wisconsin Investment Board",
       "category": "public_pension",
       "edgar_name_hint": "STATE OF WISCONSIN INVESTMENT BOARD",
-      "cik": null,
-      "edgar_name": null
+      "cik": 854157,
+      "edgar_name": "STATE OF WISCONSIN INVESTMENT BOARD"
     },
     {
       "label": "State of Michigan Retirement System",
       "category": "public_pension",
-      "edgar_name_hint": "MICHIGAN RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "edgar_name_hint": "STATE OF MICHIGAN RETIREMENT SYSTEM",
+      "cik": 762152,
+      "edgar_name": "STATE OF MICHIGAN RETIREMENT SYSTEM"
     },
     {
-      "label": "New Jersey Division of Investment",
+      "label": "New Jersey Common Pension Fund A",
       "category": "public_pension",
-      "edgar_name_hint": "NEW JERSEY COMMON PENSION FUND",
-      "cik": null,
-      "edgar_name": null
+      "edgar_name_hint": "STATE OF NEW JERSEY COMMON PENSION FUND A",
+      "cik": 1483262,
+      "edgar_name": "State of New Jersey Common Pension Fund A"
+    },
+    {
+      "label": "New Jersey Common Pension Fund D",
+      "category": "public_pension",
+      "edgar_name_hint": "STATE OF NEW JERSEY COMMON PENSION FUND D",
+      "cik": 1483066,
+      "edgar_name": "State of New Jersey Common Pension Fund D"
+    },
+    {
+      "label": "New Jersey Common Pension Fund E",
+      "category": "public_pension",
+      "edgar_name_hint": "STATE OF NEW JERSEY COMMON PENSION FUND E",
+      "cik": 1483260,
+      "edgar_name": "State of New Jersey Common Pension Fund E"
     },
     {
       "label": "Pennsylvania Public School Employees' Retirement System",
       "category": "public_pension",
-      "edgar_name_hint": "PUBLIC SCHOOL EMPLOYEES RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "edgar_name_hint": "PENNSYLVANIA PUBLIC SCHOOL EMPLS RETRMT",
+      "cik": 1083190,
+      "edgar_name": "COMMONWEALTH OF PENNSYLVANIA PUBLIC SCHOOL EMPLS RETRMT SYS"
     },
     {
       "label": "Arizona State Retirement System",
       "category": "public_pension",
       "edgar_name_hint": "ARIZONA STATE RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1558481,
+      "edgar_name": "Arizona State Retirement System"
     },
     {
       "label": "Colorado PERA",
       "category": "public_pension",
       "edgar_name_hint": "PUBLIC EMPLOYEES RETIREMENT ASSOCIATION OF COLORADO",
-      "cik": null,
-      "edgar_name": null
+      "cik": 315297,
+      "edgar_name": "PUBLIC EMPLOYEES RETIREMENT ASSOCIATION OF COLORADO"
     },
     {
       "label": "Virginia Retirement System",
       "category": "public_pension",
-      "edgar_name_hint": "VIRGINIA RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "edgar_name_hint": "VIRGINIA RETIREMENT SYSTEMS",
+      "cik": 1005354,
+      "edgar_name": "VIRGINIA RETIREMENT SYSTEMS ET Al"
     },
     {
       "label": "Maryland State Retirement and Pension System",
       "category": "public_pension",
       "edgar_name_hint": "MARYLAND STATE RETIREMENT",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Minnesota State Board of Investment",
-      "category": "public_pension",
-      "edgar_name_hint": "MINNESOTA STATE BOARD",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1795552,
+      "edgar_name": "Maryland State Retirement & Pension System"
     },
     {
       "label": "Louisiana State Employees' Retirement System",
       "category": "public_pension",
       "edgar_name_hint": "LOUISIANA STATE EMPLOYEES RETIREMENT SYSTEM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1537191,
+      "edgar_name": "Louisiana State Employees Retirement System"
     },
     {
       "label": "CPP Investments (Canada)",
       "category": "public_pension",
       "edgar_name_hint": "CANADA PENSION PLAN INVESTMENT BOARD",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1283718,
+      "edgar_name": "CANADA PENSION PLAN INVESTMENT BOARD"
     },
     {
       "label": "Ontario Teachers' Pension Plan",
       "category": "public_pension",
       "edgar_name_hint": "ONTARIO TEACHERS PENSION PLAN",
-      "cik": null,
-      "edgar_name": null
+      "cik": 937567,
+      "edgar_name": "ONTARIO TEACHERS PENSION PLAN BOARD"
     },
     {
       "label": "CDPQ (Quebec)",
       "category": "public_pension",
       "edgar_name_hint": "CAISSE DE DEPOT ET PLACEMENT DU QUEBEC",
-      "cik": null,
-      "edgar_name": null
+      "cik": 898286,
+      "edgar_name": "CAISSE DE DEPOT ET PLACEMENT DU QUEBEC"
     },
     {
       "label": "PSP Investments (Canada)",
       "category": "public_pension",
       "edgar_name_hint": "PUBLIC SECTOR PENSION INVESTMENT BOARD",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1396318,
+      "edgar_name": "PUBLIC SECTOR PENSION INVESTMENT BOARD"
     },
     {
       "label": "British Columbia Investment Management",
       "category": "public_pension",
       "edgar_name_hint": "BRITISH COLUMBIA INVESTMENT MANAGEMENT",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1228242,
+      "edgar_name": "BRITISH COLUMBIA INVESTMENT MANAGEMENT Corp"
     },
     {
       "label": "OMERS (Ontario)",
       "category": "public_pension",
       "edgar_name_hint": "OMERS ADMINISTRATION",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1053321,
+      "edgar_name": "OMERS ADMINISTRATION Corp"
     },
     {
       "label": "AIMCo (Alberta)",
       "category": "public_pension",
       "edgar_name_hint": "ALBERTA INVESTMENT MANAGEMENT",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1463559,
+      "edgar_name": "Alberta Investment Management Corp"
     },
     {
       "label": "APG Asset Management (Netherlands)",
       "category": "public_pension",
-      "edgar_name_hint": "APG ASSET MANAGEMENT",
-      "cik": null,
-      "edgar_name": null
+      "edgar_name_hint": "APG ASSET MANAGEMENT N V",
+      "cik": 1434819,
+      "edgar_name": "APG Asset Management N.V."
+    },
+    {
+      "label": "APG Asset Management US",
+      "category": "public_pension",
+      "edgar_name_hint": "APG ASSET MANAGEMENT US",
+      "cik": 1323255,
+      "edgar_name": "APG Asset Management US Inc."
     },
     {
       "label": "PGGM (Netherlands)",
       "category": "public_pension",
       "edgar_name_hint": "PGGM",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1472190,
+      "edgar_name": "PGGM Investments"
     },
     {
       "label": "AP1 Första AP-fonden (Sweden)",
       "category": "public_pension",
       "edgar_name_hint": "FORSTA AP FONDEN",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1603328,
+      "edgar_name": "FORSTA AP-FONDEN"
     },
     {
       "label": "AP2 Andra AP-fonden (Sweden)",
       "category": "public_pension",
       "edgar_name_hint": "ANDRA AP FONDEN",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1535452,
+      "edgar_name": "Andra AP-fonden"
     },
     {
       "label": "AP3 Tredje AP-fonden (Sweden)",
       "category": "public_pension",
       "edgar_name_hint": "TREDJE AP FONDEN",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1650290,
+      "edgar_name": "Tredje AP-fonden"
     },
     {
       "label": "AP4 Fjärde AP-fonden (Sweden)",
       "category": "public_pension",
       "edgar_name_hint": "FJARDE AP FONDEN",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "AP7 Sjunde AP-fonden (Sweden)",
-      "category": "public_pension",
-      "edgar_name_hint": "SJUNDE AP FONDEN",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1540880,
+      "edgar_name": "FJARDE AP-FONDEN /FOURTH SWEDISH NATIONAL PENSION FUND"
     },
     {
       "label": "Harvard Management Company",
       "category": "endowment",
       "edgar_name_hint": "HARVARD MANAGEMENT",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Yale University",
-      "category": "endowment",
-      "edgar_name_hint": "YALE UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1082621,
+      "edgar_name": "HARVARD MANAGEMENT CO INC"
     },
     {
       "label": "Stanford University",
       "category": "endowment",
       "edgar_name_hint": "LELAND STANFORD",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Princeton University",
-      "category": "endowment",
-      "edgar_name_hint": "PRINCETON UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1315828,
+      "edgar_name": "Board of Trustees of The Leland Stanford Junior University"
     },
     {
       "label": "MIT",
       "category": "endowment",
       "edgar_name_hint": "MASSACHUSETTS INSTITUTE OF TECHNOLOGY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 351051,
+      "edgar_name": "MASSACHUSETTS INSTITUTE OF TECHNOLOGY"
     },
     {
       "label": "Dartmouth College",
       "category": "endowment",
       "edgar_name_hint": "DARTMOUTH COLLEGE",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1599404,
+      "edgar_name": "Trustees of Dartmouth College"
     },
     {
       "label": "Brown University",
       "category": "endowment",
       "edgar_name_hint": "BROWN UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Cornell University",
-      "category": "endowment",
-      "edgar_name_hint": "CORNELL UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Duke University",
-      "category": "endowment",
-      "edgar_name_hint": "DUKE UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "University of Notre Dame",
-      "category": "endowment",
-      "edgar_name_hint": "UNIVERSITY OF NOTRE DAME",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1664741,
+      "edgar_name": "Brown University"
     },
     {
       "label": "Emory University",
       "category": "endowment",
       "edgar_name_hint": "EMORY UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1377635,
+      "edgar_name": "EMORY UNIVERSITY"
     },
     {
       "label": "UTIMCO (University of Texas)",
       "category": "endowment",
       "edgar_name_hint": "UNIVERSITY OF TEXAS INVESTMENT MANAGEMENT",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1019231,
+      "edgar_name": "UNIVERSITY OF TEXAS/TEXAS AM INVESTMENT MANAGEMENT CO"
     },
     {
       "label": "Columbia University",
       "category": "endowment",
       "edgar_name_hint": "COLUMBIA UNIVERSITY",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1420995,
+      "edgar_name": "Trustees of Columbia University in the City of New York"
+    },
+    {
+      "label": "University of Pennsylvania",
+      "category": "endowment",
+      "edgar_name_hint": "TRUSTEES OF THE UNIVERSITY OF PENNSYLVANIA",
+      "cik": 351083,
+      "edgar_name": "TRUSTEES OF THE UNIVERSITY OF PENNSYLVANIA"
+    },
+    {
+      "label": "Penn State University",
+      "category": "endowment",
+      "edgar_name_hint": "PENNSYLVANIA STATE UNIVERSITY",
+      "cik": 2134719,
+      "edgar_name": "Pennsylvania State University"
     },
     {
       "label": "Gates Foundation Trust",
       "category": "foundation",
       "edgar_name_hint": "GATES FOUNDATION TRUST",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1166559,
+      "edgar_name": "GATES FOUNDATION TRUST"
     },
     {
       "label": "Novo Holdings (Novo Nordisk Foundation)",
       "category": "foundation",
       "edgar_name_hint": "NOVO HOLDINGS",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1388325,
+      "edgar_name": "Novo Holdings A/S"
     },
     {
       "label": "Wellcome Trust",
       "category": "foundation",
       "edgar_name_hint": "WELLCOME TRUST",
-      "cik": null,
-      "edgar_name": null
+      "cik": 1026720,
+      "edgar_name": "WELLCOME TRUST LTD (THE) as trustee of the WELLCOME TRUST"
     },
     {
       "label": "Howard Hughes Medical Institute",
       "category": "foundation",
       "edgar_name_hint": "HOWARD HUGHES MEDICAL INSTITUTE",
-      "cik": null,
-      "edgar_name": null
+      "cik": 810386,
+      "edgar_name": "HOWARD HUGHES MEDICAL INSTITUTE"
     },
     {
       "label": "Lilly Endowment",
       "category": "foundation",
       "edgar_name_hint": "LILLY ENDOWMENT",
-      "cik": null,
-      "edgar_name": null
+      "cik": 316011,
+      "edgar_name": "LILLY ENDOWMENT INC"
     },
     {
       "label": "Robert Wood Johnson Foundation",
       "category": "foundation",
       "edgar_name_hint": "ROBERT WOOD JOHNSON FOUNDATION",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Ford Foundation",
-      "category": "foundation",
-      "edgar_name_hint": "FORD FOUNDATION",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "MacArthur Foundation",
-      "category": "foundation",
-      "edgar_name_hint": "MACARTHUR FOUNDATION",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "The Duke Endowment",
-      "category": "foundation",
-      "edgar_name_hint": "DUKE ENDOWMENT",
-      "cik": null,
-      "edgar_name": null
-    },
-    {
-      "label": "Kresge Foundation",
-      "category": "foundation",
-      "edgar_name_hint": "KRESGE FOUNDATION",
-      "cik": null,
-      "edgar_name": null
+      "cik": 315157,
+      "edgar_name": "ROBERT WOOD JOHNSON FOUNDATION"
     }
   ]
 }

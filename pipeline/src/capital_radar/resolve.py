@@ -39,9 +39,19 @@ _STOPWORDS = frozenset(
 _NON_WORD = re.compile(r"[^A-Z0-9]+")
 
 
+def words(name: str) -> tuple[str, ...]:
+    raw = _NON_WORD.sub(" ", name.upper().replace("&", " AND ")).split()
+    return tuple(w for w in raw if w not in _STOPWORDS)
+
+
 def tokens(name: str) -> frozenset[str]:
-    words = _NON_WORD.sub(" ", name.upper().replace("&", " AND ")).split()
-    return frozenset(w for w in words if w not in _STOPWORDS)
+    return frozenset(words(name))
+
+
+def contains_phrase(name: tuple[str, ...], phrase: tuple[str, ...]) -> bool:
+    """True when `phrase` appears in `name` as consecutive words, in order."""
+    n = len(phrase)
+    return any(name[i : i + n] == phrase for i in range(len(name) - n + 1))
 
 
 @dataclass
@@ -54,7 +64,10 @@ class Filer:
 @dataclass(frozen=True)
 class Resolution:
     institution: Institution
-    status: str  # resolved, ambiguous, not_found, confirmed, missing
+    # resolved: one filer has the hint as a phrase. review: one filer has every
+    # hint word, but not as a phrase. ambiguous: several filers. Only resolved
+    # (and confirmed) matches are ever written.
+    status: str  # resolved, review, ambiguous, not_found, confirmed, missing
     candidates: tuple[Filer, ...]
 
     @property
@@ -88,6 +101,7 @@ def resolve(institutions: list[Institution], filers: dict[int, Filer]) -> list[R
             out.append(Resolution(inst, status, (known,) if known else ()))
             continue
         hint = tokens(inst.edgar_name_hint)
+        phrase = words(inst.edgar_name_hint)
         pools = [by_token.get(t, set()) for t in hint]
         ciks = set.intersection(*pools) if pools else set()
         matches = sorted(
@@ -95,7 +109,8 @@ def resolve(institutions: list[Institution], filers: dict[int, Filer]) -> list[R
             key=lambda f: (-f.filings, f.cik),
         )
         if len(matches) == 1:
-            status = "resolved"
+            exact = any(contains_phrase(words(n), phrase) for n in matches[0].names)
+            status = "resolved" if exact else "review"
         elif matches:
             status = "ambiguous"
         else:

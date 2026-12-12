@@ -13,7 +13,7 @@ from typing import Any
 
 from capital_radar import db
 from capital_radar.amendments import FiledTable, effective_rows
-from capital_radar.diff import compare
+from capital_radar.diff import Change, compare, flag_corporate_actions
 from capital_radar.edgar import filing as edgar_filing
 from capital_radar.edgar.submissions import iter_holdings_filings, loads, submissions_url
 from capital_radar.figi import FigiClient, FigiMatch
@@ -217,9 +217,20 @@ def build_holdings(conn: sqlite3.Connection) -> int:
     return count
 
 
-def filed_periods(conn: sqlite3.Connection) -> set[tuple[int, str]]:
-    """(cik, period) pairs with at least one filing that carries holdings."""
-    return set(_holdings_filings(conn))
+def disclosed_periods(conn: sqlite3.Connection) -> set[tuple[int, str]]:
+    """(cik, period) pairs whose filings disclose holdings worth more than $0.
+
+    A quarter filed with only a placeholder table (whole portfolio under
+    confidential treatment, typically published a year later as a NEW
+    HOLDINGS amendment) is withheld, not empty: comparing against it would
+    turn every position into a false exit or a false new position.
+    """
+    return {
+        (r[0], r[1])
+        for r in conn.execute(
+            "SELECT cik, period FROM holdings GROUP BY cik, period HAVING SUM(value_usd) > 0"
+        )
+    }
 
 
 def _positions(
@@ -243,22 +254,27 @@ def _positions(
 def compute_changes(conn: sqlite3.Connection, quarters: list[Quarter]) -> int:
     """Recompute changes for each quarter that has a previous quarter in range.
 
-    An institution is compared only when it filed for both quarters, so a
-    missing or late filing never shows up as a wave of exits.
+    An institution is compared only when it disclosed holdings for both
+    quarters, so a missing, late or withheld filing never shows up as a wave
+    of exits.
     """
-    filed = filed_periods(conn)
+    filed = disclosed_periods(conn)
     count = 0
     with conn:
         conn.execute("DELETE FROM changes")
         for prev_q, curr_q in pairwise(quarters):
             prev_p, curr_p = prev_q.period.isoformat(), curr_q.period.isoformat()
             ciks = sorted(c for c, p in filed if p == curr_p and (c, prev_p) in filed)
-            for cik in ciks:
-                changes = compare(_positions(conn, cik, prev_p), _positions(conn, cik, curr_p))
+            by_cik: dict[int, list[Change]] = {
+                cik: compare(_positions(conn, cik, prev_p), _positions(conn, cik, curr_p))
+                for cik in ciks
+            }
+            for cik, changes in sorted(flag_corporate_actions(by_cik).items()):
                 conn.executemany(
                     "INSERT INTO changes (cik, period, cusip, share_type, put_call, issuer, "
                     "status, prev_shares, curr_shares, prev_value_usd, curr_value_usd, pct_change, "
-                    "est_flow_usd, split_flag) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "est_flow_usd, split_flag, prev_cusip, corp_action) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     [
                         (
                             cik,
@@ -275,6 +291,8 @@ def compute_changes(conn: sqlite3.Connection, quarters: list[Quarter]) -> int:
                             c.pct_change,
                             c.est_flow_usd,
                             int(c.split_flag),
+                            c.prev_cusip,
+                            c.corp_action,
                         )
                         for c in changes
                     ],

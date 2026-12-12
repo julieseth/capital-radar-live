@@ -147,10 +147,8 @@ class Exporter:
             "quarter": quarter.label,
             "institutions_filed": len(filed & set(self.institutions)),
             "institutions_compared": len({c["cik"] for c in changes}),
-            "new_positions": sum(
-                1 for c in changes if c["status"] == "new" and not c["split_flag"]
-            ),
-            "exits": sum(1 for c in changes if c["status"] == "exited" and not c["split_flag"]),
+            "new_positions": sum(1 for c in changes if c["status"] == "new" and not _excluded(c)),
+            "exits": sum(1 for c in changes if c["status"] == "exited" and not _excluded(c)),
             "buys": sum(1 for c in changes if _is_buy(c)),
             "sells": sum(1 for c in changes if _is_sell(c)),
             "net_flow_usd": sum(c["est_flow_usd"] or 0 for c in changes),
@@ -208,6 +206,7 @@ class Exporter:
                     "exits": 0,
                     "holders": 0,
                     "split_adjusted": 0,
+                    "corporate_actions": 0,
                     "buyer_mix": dict.fromkeys(CATEGORIES, 0),
                     "exit_mix": dict.fromkeys(CATEGORIES, 0),
                     "net_flow_usd": 0,
@@ -218,6 +217,8 @@ class Exporter:
                 row["holders"] += 1
             if c["split_flag"]:
                 row["split_adjusted"] += 1
+            if c["corp_action"]:
+                row["corporate_actions"] += 1
             if _is_buy(c):
                 row["buyers"] += 1
                 row["buyer_mix"][category] += 1
@@ -261,7 +262,7 @@ class Exporter:
         changes = self._changes(period, cik)
         holdings = self._holdings(period, cik)
         stock_changes = [c for c in changes if _is_stock(c)]
-        status_counts = Counter(c["status"] for c in stock_changes if not c["split_flag"])
+        status_counts = Counter(c["status"] for c in stock_changes if not _excluded(c))
         filings = [
             _filing_json(f, inst)
             for f in self.conn.execute(
@@ -276,12 +277,15 @@ class Exporter:
             "edgar_name": inst["edgar_name"],
             "quarter": quarter.label,
             "filed": any(f["period"] == period for f in filings),
+            # Filed, but the holdings are withheld (confidential treatment).
+            "disclosed": sum(h["value_usd"] for h in holdings) > 0,
             "compared": bool(changes),
             "headline": {
                 "positions": sum(1 for h in holdings if _is_stock(h)),
                 "total_value_usd": sum(h["value_usd"] for h in holdings if _is_stock(h)),
                 **{s: status_counts.get(s, 0) for s in STOCK_STATUSES},
                 "split_adjusted": sum(1 for c in stock_changes if c["split_flag"]),
+                "corporate_actions": sum(1 for c in stock_changes if c["corp_action"]),
                 "net_flow_usd": sum(c["est_flow_usd"] or 0 for c in stock_changes),
             },
             "changes": [self._change_json(c) for c in changes],
@@ -297,6 +301,8 @@ class Exporter:
             "put_call": c["put_call"] or None,
             "status": c["status"],
             "split_adjusted": bool(c["split_flag"]),
+            "corporate_action": c["corp_action"],
+            "prev_cusip": c["prev_cusip"],
             "prev_shares": c["prev_shares"],
             "curr_shares": c["curr_shares"],
             "prev_value_usd": c["prev_value_usd"],
@@ -348,6 +354,7 @@ class Exporter:
                     "category": inst["category"],
                     "status": c["status"],
                     "split_adjusted": bool(c["split_flag"]),
+                    "corporate_action": c["corp_action"],
                     "prev_shares": c["prev_shares"],
                     "curr_shares": c["curr_shares"],
                     "curr_value_usd": c["curr_value_usd"],
@@ -421,7 +428,7 @@ class Exporter:
             )
             put(f"{base}/summaries.json", self.summaries(q))
             ciks = sorted(
-                {h["cik"] for h in self._holdings(q.period.isoformat())} & set(self.institutions)
+                {f["cik"] for f in self._filings(q.period.isoformat())} & set(self.institutions)
             )
             for cik in ciks:
                 put(f"{base}/institutions/{cik}.json", self.institution(cik, q))
@@ -462,17 +469,20 @@ def _is_stock(row: RowLike) -> bool:
     return bool(row["share_type"] == "SH" and not row["put_call"])
 
 
-def _flag(row: RowLike) -> bool:
-    key = "split_flag" if "split_flag" in row.keys() else "split_adjusted"  # noqa: SIM118
-    return bool(row[key])
+def _excluded(row: RowLike) -> bool:
+    """Split-adjusted rows and likely acquisitions or spin-offs are not trades."""
+    keys = row.keys()
+    split = row["split_flag"] if "split_flag" in keys else row["split_adjusted"]
+    action = row["corp_action"] if "corp_action" in keys else row["corporate_action"]
+    return bool(split) or action in {"acquisition", "spin_off"}
 
 
 def _is_buy(row: RowLike) -> bool:
-    return not _flag(row) and row["status"] in {"new", "increased"}
+    return not _excluded(row) and row["status"] in {"new", "increased"}
 
 
 def _is_sell(row: RowLike) -> bool:
-    return not _flag(row) and row["status"] in {"decreased", "exited"}
+    return not _excluded(row) and row["status"] in {"decreased", "exited"}
 
 
 def export(

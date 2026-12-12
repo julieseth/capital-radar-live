@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS institutions (
@@ -75,6 +75,8 @@ CREATE TABLE IF NOT EXISTS changes (
     pct_change      REAL,
     est_flow_usd    INTEGER,
     split_flag      INTEGER NOT NULL,
+    prev_cusip      TEXT,
+    corp_action     TEXT,
     PRIMARY KEY (cik, period, cusip, share_type, put_call)
 );
 
@@ -123,8 +125,18 @@ def connect(path: Path | str) -> sqlite3.Connection:
     if path != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after a database was created (version 1 -> 2)."""
+    columns = {r["name"] for r in conn.execute("PRAGMA table_info(changes)")}
+    for name in ("prev_cusip", "corp_action"):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE changes ADD COLUMN {name} TEXT")
+    conn.commit()
 
 
 @contextmanager

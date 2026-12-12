@@ -25,12 +25,22 @@ class FigiMatch:
     name: str | None
 
 
+# OpenFIGI exchange codes for US venues; "US" is the composite listing.
+US_EXCHANGES = ("US", "UN", "UQ", "UW", "UA", "UR", "UP", "UF", "UV", "UD", "UT", "UX", "UC", "UB")
+
+
 def pick_listing(data: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
-    """Prefer the US composite listing (exchCode 'US'), else the first listing."""
-    for item in data:
-        if item.get("exchCode") == "US":
-            return item
-    return data[0] if data else None
+    """The US listing, preferring the composite. None when only foreign listings exist.
+
+    A delisted US stock (taken private, merged, or moved to a new CUSIP) often
+    keeps only foreign listings, whose tickers (e.g. with a currency suffix)
+    would be wrong on the site. Such CUSIPs stay without a ticker.
+    """
+    for code in US_EXCHANGES:
+        for item in data:
+            if item.get("exchCode") == code:
+                return item
+    return None
 
 
 class FigiClient:

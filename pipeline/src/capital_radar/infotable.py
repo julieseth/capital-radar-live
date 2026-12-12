@@ -14,6 +14,10 @@ from capital_radar.xmlutil import local
 SHARES = "SH"
 PRINCIPAL = "PRN"
 
+# Filers whose whole table is under confidential treatment submit one dummy
+# row ("NA", CUSIP 000000000, value 0). It is not a position.
+PLACEHOLDER_CUSIP = "000000000"
+
 
 @dataclass(frozen=True)
 class Row:
@@ -114,6 +118,8 @@ def aggregate(rows: Iterable[Row]) -> dict[tuple[str, str, str], Position]:
     """
     totals: dict[tuple[str, str, str], Position] = {}
     for row in rows:
+        if row.cusip == PLACEHOLDER_CUSIP:
+            continue
         key = (row.cusip, row.share_type, row.put_call)
         prev = totals.get(key)
         if prev is None:

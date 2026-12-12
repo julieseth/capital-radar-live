@@ -10,6 +10,7 @@ from capital_radar.diff import (
     INCREASED,
     NEW,
     UNCHANGED,
+    Change,
     classify,
     compare,
     compare_position,
@@ -21,7 +22,7 @@ from capital_radar.infotable import Position
 def pos(
     shares: int, value: int, cusip: str = "AAAAAAAA1", put_call: str = "", kind: str = "SH"
 ) -> Position:
-    return Position(cusip, kind, put_call, "ISSUER", "COM", shares, value)
+    return Position(cusip, kind, put_call, f"ISSUER {cusip}", "COM", shares, value)
 
 
 @pytest.mark.parametrize(
@@ -111,3 +112,127 @@ def test_compare_covers_both_quarters() -> None:
     curr = {p.key: p for p in [pos(10, 100, "BBBBBBBB2"), pos(5, 50, "CCCCCCCC3")]}
     statuses = {c.cusip: c.status for c in compare(prev, curr)}
     assert statuses == {"AAAAAAAA1": EXITED, "BBBBBBBB2": UNCHANGED, "CCCCCCCC3": NEW}
+
+
+# -- corporate actions ------------------------------------------------------
+
+from capital_radar.diff import (  # noqa: E402
+    ACQUISITION,
+    CUSIP_CHANGE,
+    SPIN_OFF,
+    flag_corporate_actions,
+    issuer_key,
+)
+
+
+def named(cusip: str, issuer: str, shares: int, value: int) -> Position:
+    return Position(cusip, "SH", "", issuer, "COM", shares, value)
+
+
+def test_issuer_key() -> None:
+    assert issuer_key("Exxon Mobil Corp") == issuer_key("EXXONMOBIL HOLDINGS CORP")
+    assert issuer_key("Viper Energy Inc") == issuer_key("Viper Energy Inc-Cl A")
+    assert issuer_key("Carnival Corp") == issuer_key("Carnival Corp Ltd")
+    assert issuer_key("ISSUER B") != issuer_key("ISSUER D")
+
+
+def test_cusip_change_with_same_issuer_code_is_one_position() -> None:
+    old = named("438516106", "HONEYWELL INTERNATIONAL INC", 1_000, 200_000)
+    new = named("438516205", "HONEYWELL INTL INC NEW", 1_010, 205_000)
+    spin = named("43849R105", "HONEYWELL AEROSPACE INC", 500, 40_000)
+    changes = compare({old.key: old}, {new.key: new, spin.key: spin})
+    by_cusip = {c.cusip: c for c in changes}
+    assert set(by_cusip) == {"438516205", "43849R105"}  # no separate exit row
+    linked = by_cusip["438516205"]
+    assert (linked.prev_cusip, linked.corp_action) == ("438516106", CUSIP_CHANGE)
+    assert (linked.prev_shares, linked.curr_shares, linked.status) == (1_000, 1_010, INCREASED)
+    assert linked.counts_as_buy  # a real change in shares still counts
+    assert by_cusip["43849R105"].status == NEW
+
+
+def test_cusip_change_by_issuer_name() -> None:
+    old = named("30231G102", "EXXON MOBIL CORP", 1_000, 110_000)
+    new = named("30233Q108", "EXXONMOBIL HOLDINGS CORP", 1_000, 115_000)
+    (change,) = compare({old.key: old}, {new.key: new})
+    assert (change.cusip, change.prev_cusip, change.status) == ("30233Q108", "30231G102", UNCHANGED)
+    assert not change.counts_as_buy
+    assert not change.counts_as_sell
+
+
+def test_ambiguous_cusip_change_is_not_linked() -> None:
+    old = named("111111101", "EXAMPLE CORP", 100, 1_000)
+    a = named("111111200", "EXAMPLE CORP CL A", 100, 1_000)
+    b = named("111111300", "EXAMPLE CORP CL B", 100, 1_000)
+    statuses = sorted(c.status for c in compare({old.key: old}, {a.key: a, b.key: b}))
+    assert statuses == [EXITED, NEW, NEW]
+
+
+def _quarter(rows: dict[int, tuple[dict[str, int], dict[str, int]]]) -> dict[int, list[Change]]:
+    """cik -> (prev shares by cusip, curr shares by cusip), every share worth $10."""
+    out = {}
+    for cik, (prev, curr) in rows.items():
+        p = {(c, "SH", ""): named(c, f"ISSUER {c}", s, 10 * s) for c, s in prev.items()}
+        q = {(c, "SH", ""): named(c, f"ISSUER {c}", s, 10 * s) for c, s in curr.items()}
+        out[cik] = compare(p, q)
+    return out
+
+
+def _status(flagged: dict[int, list[Change]], cik: int, cusip: str) -> tuple[str, str | None]:
+    c = next(c for c in flagged[cik] if c.cusip == cusip)
+    return c.status, c.corp_action
+
+
+def test_acquisition_flags_mass_exits_only() -> None:
+    # Five funds held TARGET; four exit it (80%), one sells part.
+    rows = {cik: ({"TARGET001": 100, "OTHER0001": 50}, {"OTHER0001": 50}) for cik in range(1, 5)}
+    rows[5] = ({"TARGET001": 100}, {"TARGET001": 60})
+    flagged = flag_corporate_actions(_quarter(rows))
+    assert _status(flagged, 1, "TARGET001") == (EXITED, ACQUISITION)
+    exit_row = next(c for c in flagged[1] if c.cusip == "TARGET001")
+    assert not exit_row.counts_as_sell
+    assert exit_row.est_flow_usd is None
+    assert _status(flagged, 5, "TARGET001") == (DECREASED, None)
+
+
+def test_a_real_sale_by_few_holders_is_not_an_acquisition() -> None:
+    rows: dict[int, tuple[dict[str, int], dict[str, int]]] = {
+        cik: ({"SOLD00001": 100}, {}) for cik in range(1, 4)
+    }  # only 3 holders
+    flagged = flag_corporate_actions(_quarter(rows))
+    assert _status(flagged, 1, "SOLD00001") == (EXITED, None)
+
+
+def test_spin_off_needs_a_parent_with_a_constant_ratio() -> None:
+    # Each fund gets 1 SPINCO for every 4 PARENT shares, however much PARENT it holds.
+    sizes = {1: 400, 2: 1_000, 3: 2_400, 4: 800, 5: 1_200}
+    rows = {
+        cik: ({"PARENT001": n, "BIGINDEX1": 7 * n + cik}, {"PARENT001": n, "SPINCO001": n // 4})
+        for cik, n in sizes.items()
+    }
+    flagged = flag_corporate_actions(_quarter(rows))
+    for cik in sizes:
+        assert _status(flagged, cik, "SPINCO001") == (NEW, SPIN_OFF)
+
+
+def test_ipo_bought_by_many_is_still_buying() -> None:
+    # Allocations unrelated to any existing holding.
+    allocations = {1: 500, 2: 120, 3: 900, 4: 75, 5: 300}
+    rows = {
+        cik: ({"PARENT001": 1_000 * cik}, {"PARENT001": 1_000 * cik, "IPOCO0001": n})
+        for cik, n in allocations.items()
+    }
+    flagged = flag_corporate_actions(_quarter(rows))
+    assert _status(flagged, 1, "IPOCO0001") == (NEW, None)
+    assert next(c for c in flagged[1] if c.cusip == "IPOCO0001").counts_as_buy
+
+
+def test_index_addition_already_held_by_someone_is_still_buying() -> None:
+    # Index funds buy in proportion to fund size (a constant ratio to every other
+    # holding), but one fund already held the stock, so it is not brand new.
+    sizes = {1: 400, 2: 1_000, 3: 2_400, 4: 800, 5: 1_200}
+    rows = {
+        cik: ({"PARENT001": n}, {"PARENT001": n, "ADDED0001": n // 4}) for cik, n in sizes.items()
+    }
+    rows[6] = ({"ADDED0001": 50}, {"ADDED0001": 50})
+    flagged = flag_corporate_actions(_quarter(rows))
+    assert _status(flagged, 1, "ADDED0001") == (NEW, None)

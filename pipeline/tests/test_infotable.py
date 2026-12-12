@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from conftest import fixture
 
-from capital_radar.infotable import aggregate, normalize_cusip, parse_info_table
+from capital_radar.infotable import Row, aggregate, normalize_cusip, parse_info_table
 
 
 def test_parsing_does_not_depend_on_namespaces() -> None:
@@ -54,3 +54,8 @@ def test_aggregate_by_cusip_share_type_and_put_call() -> None:
     note = positions[("99999Z101", "PRN", "")]
     assert not note.is_stock  # principal amounts never count as stock buying
     assert len(positions) == 4
+
+
+def test_confidential_treatment_placeholder_row_is_not_a_position() -> None:
+    placeholder = Row("NA", "NA", "000000000", 0, 0, "SH", "")
+    assert aggregate([placeholder]) == {}

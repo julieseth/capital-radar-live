@@ -55,9 +55,12 @@ def test_figi_batches_and_keeps_unmapped_cusips() -> None:
     assert keyed.batch_size == 100
 
 
-def test_pick_listing_prefers_us_composite() -> None:
+def test_pick_listing_takes_only_us_listings() -> None:
     assert pick_listing([{"exchCode": "GR"}, {"exchCode": "US"}]) == {"exchCode": "US"}
-    assert pick_listing([{"exchCode": "GR"}]) == {"exchCode": "GR"}
+    assert pick_listing([{"exchCode": "UN"}, {"exchCode": "US"}]) == {"exchCode": "US"}
+    assert pick_listing([{"exchCode": "LN"}, {"exchCode": "UQ"}]) == {"exchCode": "UQ"}
+    # A delisted US stock with only a London line (ticker like "EAGBP") stays unmapped.
+    assert pick_listing([{"exchCode": "LN", "ticker": "EAGBP"}]) is None
     assert pick_listing([]) is None
 
 

@@ -22,7 +22,7 @@ from capital_radar.pipeline import build_holdings, compute_changes, sync_institu
 from capital_radar.quarters import Quarter
 from capital_radar.watchlist import Institution
 
-SOV, ENDOW = 900010, 900030
+SOV, ENDOW, PENSION = 900010, 900030, 900020
 BASELINE, Q2, Q3 = Quarter(2026, 1), Quarter(2026, 2), Quarter(2026, 3)
 
 A, B, C, D, E = "AAAAAAAA1", "BBBBBBBB2", "CCCCCCCC3", "DDDDDDDD4", "EEEEEEEE5"
@@ -74,6 +74,7 @@ def sample_db() -> sqlite3.Connection:
                 "Example Sovereign Fund", "sovereign_wealth", "x", SOV, "EXAMPLE SOVEREIGN FUND"
             ),
             Institution("Example College", "endowment", "x", ENDOW, "TRUSTEES OF EXAMPLE COLLEGE"),
+            Institution("Example Pension", "public_pension", "x", PENSION, "EXAMPLE PENSION"),
         ],
     )
     add_filing(
@@ -95,7 +96,12 @@ def sample_db() -> sqlite3.Connection:
         [sh(A, 2_000, 104_000), sh(C, 150, 18_000), sh(D, 10, 1_000)],
     )
     add_filing(conn, ENDOW, 2, Q2, "2026-08-13", [sh(A, 400, 41_600), prn(E, 5_000, 5_000)])
-    # Q3: only the sovereign fund has filed so far.
+    # The pension withholds its whole Q2 table under confidential treatment
+    # (one placeholder row), so neither Q2 nor Q3 may be compared for it.
+    add_filing(conn, PENSION, 1, BASELINE, "2026-05-13", [sh(A, 50, 5_000), sh(B, 80, 8_000)])
+    add_filing(conn, PENSION, 2, Q2, "2026-08-12", [Row("NA", "NA", "000000000", 0, 0, "SH", "")])
+    add_filing(conn, PENSION, 3, Q3, "2026-11-04", [sh(A, 60, 3_300)])
+    # Q3: the college has not filed yet.
     add_filing(
         conn,
         SOV,
@@ -171,6 +177,15 @@ def test_key_numbers(tmp_path: Path) -> None:
 
     assert (out / "2026-Q2/stocks/CCCCCCCC3.json").exists()  # no ticker: keyed by CUSIP
     assert (out / "2026-Q2/stocks/DDD-B.json").exists()  # share-class slash made safe
+
+    pension_q2 = load("2026-Q2/institutions/900020.json")
+    assert (pension_q2["filed"], pension_q2["disclosed"], pension_q2["compared"]) == (
+        True,
+        False,
+        False,
+    )
+    assert pension_q2["changes"] == []
+    assert not load("2026-Q3/institutions/900020.json")["compared"]
 
     college_q3 = out / "2026-Q3/institutions/900030.json"
     assert not college_q3.exists()  # no Q3 filing, so no Q3 page and no false exits

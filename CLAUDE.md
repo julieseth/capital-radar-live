@@ -19,7 +19,12 @@ uv run ruff format                        # format (CI runs --check)
 uv run mypy                               # strict type-check of src/ and tests/
 uv run pytest                             # all tests
 uv run pytest tests/test_smoke.py::test_package_imports   # one test
+uv run pytest --update-golden             # regenerate tests/golden after an intended export change
+uv run capital-radar resolve [--write]    # watchlist names -> CIKs (review table; never guesses)
+uv run capital-radar run --quarters 5     # fetch, diff, map tickers/sectors, export to DATA_DIR
 ```
+
+`pipeline/watchlist.json` holds the 55 owner-confirmed institutions. Never add a CIK that `resolve` or the EDGAR index didn't produce, and get the owner's confirmation for any change to the list.
 
 Terraform (local is for fmt/validate only; plan and apply run in GitHub Actions):
 

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<informationTable>
+  <infoTable>
+    <nameOfIssuer>EXAMPLE RETAIL CO</nameOfIssuer><titleOfClass>COM</titleOfClass>
+    <cusip>88888C103</cusip><value>90000</value>
+    <shrsOrPrnAmt><sshPrnamt>1000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+  </infoTable>
+</informationTable>

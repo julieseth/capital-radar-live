@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edgarSubmission xmlns="http://www.sec.gov/edgar/thirteenffiler" xmlns:com="http://www.sec.gov/edgar/common">
+  <headerData><submissionType>13F-HR</submissionType></headerData>
+  <formData>
+    <coverPage>
+      <reportCalendarOrQuarter>09-30-2026</reportCalendarOrQuarter>
+      <isAmendment>false</isAmendment>
+      <filingManager><name>EXAMPLE SOVEREIGN FUND</name></filingManager>
+      <reportType>13F HOLDINGS REPORT</reportType>
+    </coverPage>
+    <summaryPage>
+      <tableEntryTotal>5</tableEntryTotal>
+      <tableValueTotal>1,251,500</tableValueTotal>
+    </summaryPage>
+  </formData>
+</edgarSubmission>

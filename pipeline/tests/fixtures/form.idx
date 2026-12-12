@@ -1,0 +1,17 @@
+Description:           Master Index of EDGAR Dissemination Feed by Form Type
+Last Data Received:    September 30, 2026
+Comments:              webmaster@sec.gov
+Anonymous FTP:         ftp://ftp.sec.gov/edgar/
+
+
+
+
+Form Type   Company Name                                                  CIK         Date Filed  File Name
+---------------------------------------------------------------------------------------------------------------------------------------------
+10-K        EXAMPLE OPERATING CO                                          900001      2026-08-01  edgar/data/900001/0000900001-26-000001.txt
+13F-HR      EXAMPLE SOVEREIGN FUND                                        900010      2026-08-12  edgar/data/900010/0000900010-26-000003.txt
+13F-HR      EXAMPLE STATE TEACHERS RETIREMENT SYSTEM                      900020      2026-08-13  edgar/data/900020/0000900020-26-000004.txt
+13F-HR/A    EXAMPLE STATE TEACHERS RETIREMENT SYSTEM                      900020      2026-09-02  edgar/data/900020/0000900020-26-000007.txt
+13F-HR      EXAMPLE STATE TEACHERS RETIREMENT SYSTEM OF OHIO              900021      2026-08-14  edgar/data/900021/0000900021-26-000002.txt
+13F-HR      TRUSTEES OF EXAMPLE COLLEGE                                   900030      2026-08-11  edgar/data/900030/0000900030-26-000001.txt
+13F-NT      EXAMPLE NOTICE FILER LLC                                      900040      2026-08-14  edgar/data/900040/0000900040-26-000001.txt

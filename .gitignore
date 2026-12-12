@@ -1,0 +1,43 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Pipeline data: SQLite database, SEC cache, exports
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+data/
+cache/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# Node / web
+node_modules/
+.next/
+out/
+.astro/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

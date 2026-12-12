@@ -6,7 +6,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Capital Radar Live (capitalradarlive.com) is a public site showing quarter-over-quarter stock buying and selling by ~45 sovereign wealth funds, public pensions, endowments and foundations, from their SEC 13F filings. **`docs/SPEC.md` is the source of truth. Read all of it before starting any work.** It defines seven phases (0–6), each deployable on its own.
 
-The repo holds only `docs/SPEC.md` and the mockup screenshots in `docs/design/` (`dashboard.png`, `institution.png`). No code, build tooling, tests or git repo exist yet (Phase 0 not started), so there are no build, lint or test commands. Add them here once they exist, including how to run a single test.
+Repo: `julieseth/capital-radar-live` (public). Phase 0 (foundations) is on branch `phase-0-foundations`. Mockup screenshots are in `docs/design/` (`dashboard.png`, `institution.png`).
+
+## Commands
+
+uv and terraform live in `~/.local/bin`. Python commands run from `pipeline/`:
+
+```bash
+uv sync                                   # create .venv with dev tools (uses uv.lock)
+uv run ruff check                         # lint
+uv run ruff format                        # format (CI runs --check)
+uv run mypy                               # strict type-check of src/ and tests/
+uv run pytest                             # all tests
+uv run pytest tests/test_smoke.py::test_package_imports   # one test
+```
+
+Terraform (local is for fmt/validate only; plan and apply run in GitHub Actions):
+
+```bash
+terraform -chdir=infra fmt -recursive
+terraform -chdir=infra init -backend=false && terraform -chdir=infra validate
+```
+
+CI (`.github/workflows/ci.yml`) runs the jobs `python`, `terraform` (fmt, validate, shellcheck) and `gitleaks` on every PR. `terraform.yml` runs `plan` on PRs touching `infra/` and `apply` on `main` (in the `production` environment), and authenticates through WIF with the repo variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_TF_SA` and `TF_STATE_BUCKET`. Bootstrap resources (project, budget, state bucket, WIF, `terraform-deployer` SA) come from `infra/bootstrap/bootstrap.sh`, which the user runs by hand in Cloud Shell. Never run it from here. Actions are pinned to commit SHAs.
 
 Unresolved spec questions use the defaults in the spec's "Open questions for review": Cloud Run hosting, repo `capital-radar-live` public from Phase 0, checks every 2 h in filing season, $5/month Claude cap, a fast low-cost model, and keeping every institution that files its own 13F.
 

@@ -28,7 +28,7 @@ terraform -chdir=infra fmt -recursive
 terraform -chdir=infra init -backend=false && terraform -chdir=infra validate
 ```
 
-CI (`.github/workflows/ci.yml`) runs the jobs `python`, `terraform` (fmt, validate, shellcheck) and `gitleaks` on every PR. `terraform.yml` runs `plan` on PRs touching `infra/` and `apply` on `main` (in the `production` environment), and authenticates through WIF with the repo variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_TF_SA` and `TF_STATE_BUCKET`. Bootstrap resources (project, budget, state bucket, WIF, `terraform-deployer` SA) come from `infra/bootstrap/bootstrap.sh`, which the user runs by hand in Cloud Shell. Never run it from here. Actions are pinned to commit SHAs.
+CI (`.github/workflows/ci.yml`) runs the jobs `python`, `terraform` (fmt, validate, shellcheck) and `gitleaks` on every PR. `terraform.yml` runs `plan` on PRs touching `infra/` and `apply` on `main` (in the `production` environment, limited to `main`, where every apply waits for `julieseth`'s approval), and authenticates through WIF with the repo variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_TF_SA` and `TF_STATE_BUCKET`. Bootstrap resources (project, budget, state bucket, WIF, `terraform-deployer` SA) come from `infra/bootstrap/bootstrap.sh`, which the user runs by hand in Cloud Shell. Never run it from here. Actions are pinned to commit SHAs.
 
 Unresolved spec questions use the defaults in the spec's "Open questions for review": Cloud Run hosting, repo `capital-radar-live` public from Phase 0, checks every 2 h in filing season, $5/month Claude cap, a fast low-cost model, and keeping every institution that files its own 13F.
 

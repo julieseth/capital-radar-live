@@ -203,6 +203,7 @@ The site follows the approved sidebar-layout mockup ([design canvas](https://cla
 | Increase | #3EE6A0 |
 | Decrease | #FF6B81 |
 | Sovereign wealth series, new positions | #FFC24B |
+| Public pensions series | #B48CFF |
 | Endowments series | #8DB4F2 |
 | Foundations series | #77839A |
 

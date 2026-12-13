@@ -1,0 +1,146 @@
+---
+import CategoryLegend from "../../components/CategoryLegend.astro";
+import PeriodPicker from "../../components/PeriodPicker.astro";
+import Base from "../../layouts/Base.astro";
+import { store } from "../../lib/data";
+import {
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+  count,
+  day,
+  quarterLabel,
+  usd,
+  withQuarter,
+} from "../../lib/format";
+
+const meta = await store.meta();
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const index = await store.institutionsIndex(q);
+const filed = new Set(index.institutions.map((i) => i.cik));
+const notFiled = meta.institutions.filter((i) => !filed.has(i.cik));
+const link = (href: string) => withQuarter(href, q, meta.latest_quarter);
+const label = quarterLabel(q);
+const dot = {
+  sovereign_wealth: "dot-swf",
+  public_pension: "dot-pension",
+  endowment: "dot-endowment",
+  foundation: "dot-foundation",
+} as const;
+const counts = CATEGORY_ORDER.map((c) => ({
+  c,
+  n: meta.institutions.filter((i) => i.category === c).length,
+}));
+---
+
+<Base title="Institutions" crumbs={[{ label: "Institutions" }]} active="institutions">
+  <section class="page-head" aria-labelledby="page-title">
+    <div>
+      <h1 class="headline" id="page-title">
+        Institutions
+        <span class="dim">
+          {index.institutions.length} of {meta.institutions_tracked} filed for {label}.
+        </span>
+      </h1>
+      <p class="lede">
+        {counts.map((x) => `${CATEGORY_LABELS[x.c]} ${x.n}`).join(" · ")}. Each one files its own
+        13F; holdings run by outside managers appear in the managers' filings instead.
+      </p>
+    </div>
+    <PeriodPicker quarters={meta.quarters} current={q} action="/institutions" />
+  </section>
+
+  <section class="card" aria-labelledby="list-title">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="list-title">
+          Filed for {label}
+        </h2>
+        <p class="card-sub">Largest 13F stock portfolios first</p>
+      </div>
+      <CategoryLegend />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">{`Institutions that filed a 13F for ${label}`}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Institution</th>
+            <th scope="col" class="r">
+              Portfolio value
+            </th>
+            <th scope="col" class="r">
+              Positions
+            </th>
+            <th scope="col" class="r">
+              New
+            </th>
+            <th scope="col" class="r">
+              Exited
+            </th>
+            <th scope="col" class="r">
+              Est. net flow
+            </th>
+            <th scope="col" class="r">
+              Filed
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {index.institutions.map((i) => (
+            <tr>
+              <td>
+                <span class="sec">
+                  <span
+                    class={`dot ${dot[i.category]}`}
+                    style="width:8px;height:8px;border-radius:50%;flex:none"
+                    aria-hidden="true"
+                  />
+                  <span class="sec-text">
+                    <a href={link(`/institutions/${i.cik}`)}>{i.label}</a>
+                    <span>{CATEGORY_LABELS[i.category]}</span>
+                  </span>
+                </span>
+              </td>
+              {i.disclosed ? (
+                <>
+                  <td class="num r">{usd(i.headline.total_value_usd)}</td>
+                  <td class="num r">{count(i.headline.positions)}</td>
+                  <td class="num r">{i.compared ? count(i.headline.new) : "–"}</td>
+                  <td class="num r">{i.compared ? count(i.headline.exited) : "–"}</td>
+                  <td class={`num r ${i.headline.net_flow_usd >= 0 ? "up" : "down"}`}>
+                    {i.compared ? usd(i.headline.net_flow_usd, true) : "–"}
+                  </td>
+                </>
+              ) : (
+                <td colspan="5" class="muted" style="font-size:13px">
+                  {i.table_missing
+                    ? "Holdings table empty; waiting for an amendment"
+                    : "Holdings withheld"}
+                </td>
+              )}
+              <td class="num r">{i.last_filed_date ? day(i.last_filed_date) : "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {notFiled.length > 0 && (
+    <section class="card" aria-labelledby="not-filed-title">
+      <h2 class="card-title" id="not-filed-title">
+        No 13F for {label} yet
+      </h2>
+      <ul class="list">
+        {notFiled.map((i) => (
+          <li>
+            <a class="primary" href={`/institutions/${i.cik}`}>
+              {i.label}
+            </a>
+            <span class="date">{CATEGORY_LABELS[i.category]}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</Base>

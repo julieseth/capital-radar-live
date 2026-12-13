@@ -1,0 +1,26 @@
+---
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "../lib/format";
+import type { CategoryMix } from "../lib/types";
+
+interface Props {
+  mix: CategoryMix;
+}
+const { mix } = Astro.props;
+const total = CATEGORY_ORDER.reduce((sum, c) => sum + mix[c], 0);
+const cls = {
+  sovereign_wealth: "mix-swf",
+  public_pension: "mix-pension",
+  endowment: "mix-endowment",
+  foundation: "mix-foundation",
+} as const;
+const text = CATEGORY_ORDER.filter((c) => mix[c] > 0)
+  .map((c) => `${CATEGORY_LABELS[c]} ${mix[c]}`)
+  .join(", ");
+---
+
+<span class="sr-only">{text || "None"}</span>
+<span class="mix" aria-hidden="true">
+  {CATEGORY_ORDER.filter((c) => mix[c] > 0).map((c) => (
+    <span class={cls[c]} style={`width:${((mix[c] / total) * 100).toFixed(1)}%`} />
+  ))}
+</span>

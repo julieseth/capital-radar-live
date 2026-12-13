@@ -41,3 +41,8 @@ out/
 .idea/
 *.swp
 .DS_Store
+
+# Web build outputs and the unpacked data snapshot
+lighthouse-reports/
+.lighthouseci/
+web/snapshot/

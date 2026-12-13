@@ -1,0 +1,93 @@
+---
+import PeriodPicker from "../components/PeriodPicker.astro";
+import Base from "../layouts/Base.astro";
+import { store } from "../lib/data";
+import { CATEGORY_LABELS, count, day, quarterLabel, usd, withQuarter } from "../lib/format";
+
+const meta = await store.meta();
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const feed = await store.filings(q);
+const label = quarterLabel(q);
+const caption = `13F filings for ${label}, newest first`;
+const amendments = feed.filings.filter((f) => f.form.endsWith("/A")).length;
+---
+
+<Base title="13F Filings" crumbs={[{ label: "13F Filings" }]} active="filings">
+  <section class="page-head" aria-labelledby="page-title">
+    <div>
+      <h1 class="headline" id="page-title">
+        13F filings
+        <span class="dim">
+          {feed.filings.length} for {label}.
+        </span>
+      </h1>
+      <p class="lede">
+        Every 13F-HR and amendment the tracked institutions filed for the quarter, newest first.
+        {amendments > 0 && ` ${amendments} of them are amendments.`} Each links to the filing on SEC
+        EDGAR.
+      </p>
+    </div>
+    <PeriodPicker quarters={meta.quarters} current={q} action="/filings" />
+  </section>
+
+  <section class="card" aria-labelledby="feed-title">
+    <h2 class="card-title sr-only" id="feed-title">
+      Filings for {label}
+    </h2>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Institution</th>
+            <th scope="col">Form</th>
+            <th scope="col" class="r">
+              Entries
+            </th>
+            <th scope="col" class="r">
+              Reported value
+            </th>
+            <th scope="col" class="r">
+              Filed
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {feed.filings.map((f) => (
+            <tr>
+              <td>
+                <span class="sec-text">
+                  <a href={withQuarter(`/institutions/${f.cik}`, q, meta.latest_quarter)}>
+                    {f.institution}
+                  </a>
+                  <span>{f.category ? CATEGORY_LABELS[f.category] : ""}</span>
+                </span>
+              </td>
+              <td>
+                <a href={f.url}>{f.form}</a>
+                {f.amendment_type && (
+                  <span class="muted" style="font-size:12px">
+                    {" "}
+                    · {f.amendment_type.toLowerCase()}
+                  </span>
+                )}
+                {f.table_missing && (
+                  <span class="muted" style="font-size:12px">
+                    {" "}
+                    · holdings table empty
+                  </span>
+                )}
+              </td>
+              <td class="num r">
+                {f.table_entry_total === null ? "–" : count(f.table_entry_total)}
+              </td>
+              <td class="num r">{usd(f.table_value_total)}</td>
+              <td class="num r">{day(f.filed_date, true)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="table-foot">Entries and value are as reported on each filing's cover page.</p>
+  </section>
+</Base>

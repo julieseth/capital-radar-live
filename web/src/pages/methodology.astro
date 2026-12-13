@@ -1,0 +1,142 @@
+---
+import Base from "../layouts/Base.astro";
+import { store } from "../lib/data";
+import { quarterLabel } from "../lib/format";
+
+const meta = await store.meta();
+const first = meta.quarters[0];
+const last = meta.quarters.at(-1);
+---
+
+<Base
+  title="Methodology"
+  description="How Capital Radar Live turns SEC 13F filings into quarter-over-quarter buying and selling, and the limits of the data."
+  crumbs={[{ label: "Methodology" }]}
+  active="methodology"
+>
+  <section aria-labelledby="page-title">
+    <h1 class="headline" id="page-title">
+      Methodology
+      <span class="dim">How the numbers are made.</span>
+    </h1>
+  </section>
+
+  <article class="card prose">
+    <h2>What a 13F is</h2>
+    <p>
+      Institutional investment managers with more than $100 million in US-listed equities file a
+      Form 13F with the SEC within 45 days of each quarter end. It lists the long positions they
+      held on the last day of the quarter. Capital Radar Live tracks {meta.institutions_tracked}
+      sovereign wealth funds, public pensions, endowments and foundations that file their own 13F,
+      and compares each filing with the one for the quarter before. The site covers{" "}
+      {first && last ? `${quarterLabel(first)} to ${quarterLabel(last)}` : "no quarters yet"}.
+    </p>
+
+    <h2>Data sources</h2>
+    <ul>
+      <li>
+        <strong>SEC EDGAR</strong>: the quarterly full index to find each institution's CIK, the
+        submissions API to list its filings, and each filing's cover page and information table.
+        Every request carries a declared User-Agent and stays under the SEC's limit of 10 requests a
+        second. Documents are cached, so nothing is downloaded twice.
+      </li>
+      <li>
+        <strong>OpenFIGI</strong>: CUSIP to ticker. Only US listings are used.
+      </li>
+      <li>
+        <strong>SEC company data</strong>: each issuer's SIC industry code, which sets its sector.
+      </li>
+    </ul>
+    <p>The website itself never contacts SEC; it renders data the pipeline has already exported.</p>
+
+    <h2>Rules that change the numbers</h2>
+    <ol>
+      <li>
+        Only 13F-HR holdings reports and their amendments count. 13F-NT notices hold no positions.
+      </li>
+      <li>
+        A filing belongs to the quarter in its report date. Amendments apply in filing order: a
+        restatement replaces the original, and a "new holdings" amendment adds rows to it.
+      </li>
+      <li>
+        Rows are added up per CUSIP, share type and put/call, because filers often split one holding
+        across many rows.
+      </li>
+      <li>
+        Options (puts and calls) and principal amounts (bonds) are kept, but never count as stock
+        buying or selling.
+      </li>
+      <li>
+        Each stock position is <strong>new</strong>, <strong>increased</strong>,
+        <strong>decreased</strong>, <strong>exited</strong> or <strong>unchanged</strong>. A change
+        under 0.5% of the previous position counts as unchanged.
+      </li>
+      <li>
+        <strong>Estimated flow</strong> = share change × the quarter-end price implied by the filing
+        (value ÷ shares). An exit uses the previous quarter's price. 13F filings do not show trade
+        prices or dates, so this is an estimate of the money moved, not a record of it.
+      </li>
+      <li>
+        <strong>Split adjusted</strong>: when shares change by a clean ratio (2:1, 3:1, 10:1 or the
+        reverse) while value moves less than about 25%, the change is treated as a stock split, not
+        a trade. It has no flow and is left out of buyer and seller counts.
+      </li>
+      <li>
+        <strong>Corporate actions</strong> that would otherwise look like trades are also left out:
+        a CUSIP change (a position that ends and one that starts for the same issuer), a likely
+        acquisition (at least 75% of a stock's prior holders, and at least 4, exit it in the same
+        quarter), and a likely spin-off (a new security that at least 4 institutions open, whose
+        issuer registered its shares on Form 10 or 20-F in the past year).
+      </li>
+    </ol>
+
+    <h2>Sectors</h2>
+    <p>
+      Sectors come from the issuer's SEC SIC code, mapped to groups close to GICS. Health insurers
+      (SIC 6324, such as Centene, UnitedHealth and Elevance) count as Health Care, as GICS places
+      them. The mapping is an approximation: some companies land in a different sector than GICS
+      would give them, and securities without a US ticker or SIC code are grouped as Other.
+    </p>
+
+    <h2>Known limits</h2>
+    <ul>
+      <li>
+        Long US-listed equities only. 13F does not report short positions, cash or most non-US
+        holdings.
+      </li>
+      <li>Up to 45 days of delay: a 13F shows positions at quarter end, published weeks later.</li>
+      <li>
+        Positions can be hidden under confidential treatment granted by the SEC. A filing that
+        withholds every position is shown as "holdings withheld".
+      </li>
+      <li>
+        Holdings run by outside managers on an institution's behalf appear in those managers'
+        filings, not the institution's, and are not included.
+      </li>
+      <li>
+        Stock-for-stock mergers: when a company is bought with the acquirer's shares, holders of the
+        target receive new shares of the acquirer. The target's exits are flagged as a likely
+        acquisition, but the acquirer's side still shows as buying.
+      </li>
+      <li>
+        Empty holdings tables: a few filings list hundreds of positions on the cover page but carry
+        only a placeholder row in the information table. These show as "holdings table empty" until
+        the filer submits an amendment. Some filers' cover-page entry counts also differ slightly
+        from the rows they file; the site uses the rows.
+      </li>
+      <li>Securities whose CUSIP has no US listing in OpenFIGI are shown by CUSIP, not ticker.</li>
+    </ul>
+
+    <h2>AI text</h2>
+    <p>
+      Summaries written by Claude are labelled as such, with the model and date. They may cite only
+      numbers present in the data on the page.
+    </p>
+
+    <h2>Not investment advice</h2>
+    <p>
+      This site describes what public filings say. It is not investment advice, and nothing here is
+      a recommendation to buy or sell any security.
+    </p>
+  </article>
+</Base>

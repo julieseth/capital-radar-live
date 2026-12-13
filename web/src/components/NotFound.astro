@@ -1,0 +1,14 @@
+---
+interface Props {
+  what: string;
+}
+const { what } = Astro.props;
+---
+
+<section class="card">
+  <h1 class="card-title">Not found</h1>
+  <p class="card-sub">{what}</p>
+  <p class="card-sub">
+    <a href="/">Back to the overview</a>
+  </p>
+</section>

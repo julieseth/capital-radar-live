@@ -1,0 +1,409 @@
+---
+import NotFound from "../../components/NotFound.astro";
+import PeriodPicker from "../../components/PeriodPicker.astro";
+import SecurityCell from "../../components/SecurityCell.astro";
+import StatusTag from "../../components/StatusTag.astro";
+import Base from "../../layouts/Base.astro";
+import { store } from "../../lib/data";
+import {
+  CATEGORY_LABELS,
+  count,
+  day,
+  edgarCompanyUrl,
+  initials,
+  pct,
+  points,
+  previousQuarter,
+  quarterEnd,
+  quarterLabel,
+  shares,
+  tagFor,
+  usd,
+  usdExact,
+  withQuarter,
+} from "../../lib/format";
+import {
+  CHANGE_TABS,
+  changeTab,
+  changesForTab,
+  paginate,
+  splitRatio,
+  type ChangeTab,
+} from "../../lib/tables";
+import type { Institution } from "../../lib/types";
+
+const meta = await store.meta();
+const cikParam = Astro.params["cik"] ?? "";
+const tracked = meta.institutions.find((i) => String(i.cik) === cikParam);
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const inst = tracked ? await store.institution(q, cikParam) : null;
+
+// Filing history comes from any quarter's file when this quarter has none.
+let history: Institution | null = inst;
+if (tracked && !history) {
+  for (const other of [...meta.quarters].reverse()) {
+    history = await store.institution(other, cikParam);
+    if (history) break;
+  }
+}
+const summaries = inst ? await store.summaries(q) : null;
+const briefing = inst ? (summaries?.institutions[String(inst.cik)] ?? null) : null;
+
+if (!tracked) Astro.response.status = 404;
+
+const tab = changeTab(Astro.url.searchParams.get("tab"));
+const rows = inst ? changesForTab(inst.changes, tab) : [];
+const page = paginate(rows, Astro.url.searchParams.get("page"));
+const label = quarterLabel(q);
+const prevQ = previousQuarter(q);
+const base = `/institutions/${cikParam}`;
+const link = (href: string) => withQuarter(href, q, meta.latest_quarter);
+const tabHref = (t: ChangeTab, p = 1) => {
+  const params = new URLSearchParams();
+  if (q !== meta.latest_quarter) params.set("q", q);
+  if (t !== "largest") params.set("tab", t);
+  if (p > 1) params.set("page", String(p));
+  const s = params.toString();
+  return s ? `${base}?${s}` : base;
+};
+const TAB_LABELS: Record<ChangeTab, string> = {
+  largest: "Largest",
+  new: "New",
+  increased: "Increased",
+  decreased: "Decreased",
+  exited: "Exited",
+  all: "All positions",
+};
+const filingsThisQuarter = (history?.filings ?? []).filter((f) => f.quarter === q);
+const original = filingsThisQuarter.find((f) => f.form === "13F-HR") ?? filingsThisQuarter.at(-1);
+const missing = filingsThisQuarter.find((f) => f.table_missing);
+const weights = (inst?.sector_weights ?? [])
+  .filter((w) => w.change !== 0)
+  .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+  .slice(0, 6);
+const maxWeightChange = Math.max(0.0001, ...weights.map((w) => Math.abs(w.change)));
+const h = inst?.headline;
+const name = tracked?.label ?? "Unknown institution";
+---
+
+<Base
+  title={name}
+  description={`${name}: quarter-over-quarter 13F position changes for ${label}, from SEC EDGAR.`}
+  crumbs={[
+    { label: "Institutions", href: "/institutions" },
+    ...(tracked ? [{ label: CATEGORY_LABELS[tracked.category] }] : []),
+    { label: name },
+  ]}
+  active="institutions"
+>
+  {!tracked ? (
+    <NotFound what={`No tracked institution has CIK ${cikParam}.`} />
+  ) : (
+    <>
+      <section class="page-head" aria-labelledby="page-title">
+        <div style="display:flex;gap:18px;align-items:flex-start">
+          <span
+            class="sec-badge"
+            style="width:64px;height:64px;font-size:20px;border-radius:16px"
+            aria-hidden="true"
+          >
+            {initials(name)}
+          </span>
+          <div>
+            <div class="pills">
+              <span class="pill">
+                <span class="dot" aria-hidden="true" />
+                {CATEGORY_LABELS[tracked.category]}
+              </span>
+            </div>
+            <h1 class="headline" id="page-title">
+              {name}
+            </h1>
+            <p class="lede">
+              {history?.edgar_name ?? name} · CIK <span class="mono">{tracked.cik}</span>
+              {original
+                ? ` · ${label} ${original.form} filed ${day(original.filed_date, true)}`
+                : ` · no 13F for ${label}`}
+            </p>
+          </div>
+        </div>
+        <div class="stack" style="justify-items:end">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="button" href={edgarCompanyUrl(tracked.cik)}>
+              View on EDGAR
+            </a>
+            {inst && (
+              <a class="button button-accent" href={link(`${base}.csv`)} download>
+                Export CSV
+              </a>
+            )}
+          </div>
+          <PeriodPicker quarters={meta.quarters} current={q} action={base} />
+        </div>
+      </section>
+
+      {!inst && (
+        <p class="notice">
+          <strong>No 13F for {label}.</strong> {name} has not filed a 13F holdings report for this
+          quarter yet, or the filing is outside the {meta.quarters.length} quarters shown here.
+        </p>
+      )}
+      {inst && inst.table_missing && missing && (
+        <p class="notice">
+          <strong>The holdings table in this filing is empty.</strong> The {missing.form} filed{" "}
+          {day(missing.filed_date, true)} reports {count(missing.table_entry_total ?? 0)} positions
+          worth {usdExact(missing.table_value_total ?? 0)} on its cover page, but its information
+          table holds only a placeholder row. Positions will appear once {name} files an amendment.{" "}
+          <a href={missing.url}>See the filing on EDGAR</a>.
+        </p>
+      )}
+      {inst && !inst.disclosed && !inst.table_missing && (
+        <p class="notice">
+          <strong>Holdings withheld.</strong> {name} filed for {label} but disclosed no positions,
+          which usually means it was granted confidential treatment.
+        </p>
+      )}
+      {inst && inst.disclosed && !inst.compared && (
+        <p class="notice">
+          <strong>Nothing to compare with.</strong> There is no disclosed {quarterLabel(prevQ)}{" "}
+          filing, so changes for {label} cannot be computed. The position list is under "All
+          positions".
+        </p>
+      )}
+
+      {h && inst.disclosed && (
+        <section class="stats" aria-label={`Headline numbers for ${label}`}>
+          <div class="card stat">
+            <span class="stat-label">13F portfolio value</span>
+            <span class="stat-value" title={usdExact(h.total_value_usd)}>
+              {usd(h.total_value_usd)}
+            </span>
+            <span class="stat-note">Stock positions at {quarterEnd(q)}</span>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">Positions</span>
+            <a class="stat-value" href={tabHref("all")}>
+              {count(h.positions)}
+            </a>
+            <span class="stat-note">Est. net flow {usd(h.net_flow_usd, true)}</span>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">New</span>
+            <a class="stat-value" style="color:var(--swf)" href={tabHref("new")}>
+              {count(h.new)}
+            </a>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">Increased</span>
+            <a class="stat-value up" href={tabHref("increased")}>
+              {count(h.increased)}
+            </a>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">Decreased</span>
+            <a class="stat-value down" href={tabHref("decreased")}>
+              {count(h.decreased)}
+            </a>
+          </div>
+          <div class="card stat">
+            <span class="stat-label">Exited</span>
+            <a class="stat-value down" href={tabHref("exited")}>
+              {count(h.exited)}
+            </a>
+          </div>
+        </section>
+      )}
+
+      <div class="grid-main-side">
+        <section class="card" aria-labelledby="changes-title">
+          <div class="card-head">
+            <h2 class="card-title" id="changes-title">
+              Position changes
+            </h2>
+            <nav aria-label="Filter position changes">
+              <ul class="tabs">
+                {CHANGE_TABS.map((t) => (
+                  <li>
+                    <a href={tabHref(t)} aria-current={t === tab ? "page" : undefined}>
+                      {TAB_LABELS[t]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+          {page.total === 0 ? (
+            <p class="card-sub">No stock positions in this view.</p>
+          ) : (
+            <div class="table-wrap">
+              <table>
+                <caption class="sr-only">
+                  {`${name}: ${TAB_LABELS[tab].toLowerCase()} position changes, ${label}, rows ${page.from} to ${page.to} of ${page.total}`}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Stock</th>
+                    <th scope="col" class="r">
+                      {quarterEnd(prevQ)}
+                    </th>
+                    <th scope="col" class="r">
+                      {quarterEnd(q)}
+                    </th>
+                    <th scope="col" class="r">
+                      Change
+                    </th>
+                    <th scope="col" class="r">
+                      Est. flow
+                    </th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.rows.map((c) => {
+                    const tag = tagFor(c);
+                    const ratio = c.split_adjusted
+                      ? splitRatio(c.prev_shares, c.curr_shares)
+                      : null;
+                    const change =
+                      tag === "split"
+                        ? (ratio ?? "split")
+                        : c.status === "new"
+                          ? "new"
+                          : c.status === "exited"
+                            ? "exit"
+                            : pct(c.pct_change);
+                    const tone =
+                      tag === "split" || tag === "action"
+                        ? "muted"
+                        : (c.est_flow_usd ?? 0) > 0 || c.status === "new"
+                          ? "up"
+                          : (c.est_flow_usd ?? 0) < 0 || c.status === "exited"
+                            ? "down"
+                            : "muted";
+                    return (
+                      <tr>
+                        <td>
+                          <SecurityCell
+                            ticker={c.ticker}
+                            cusip={c.cusip}
+                            name={c.name}
+                            href={link(`/stocks/${c.key}`)}
+                          />
+                        </td>
+                        <td class="num r" title={`${count(c.prev_shares)} shares`}>
+                          {shares(c.prev_shares)}
+                        </td>
+                        <td class="num r" title={`${count(c.curr_shares)} shares`}>
+                          {shares(c.curr_shares)}
+                        </td>
+                        <td class={`num r ${tone}`}>{change}</td>
+                        <td
+                          class={`num r ${tone}`}
+                          title={c.est_flow_usd === null ? undefined : usdExact(c.est_flow_usd)}
+                        >
+                          {tag === "split" || tag === "action" ? "$0" : usd(c.est_flow_usd, true)}
+                        </td>
+                        <td>
+                          <StatusTag tag={tag} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div class="table-foot">
+            <span>
+              Est. flow = share change × {quarterEnd(q)} price from the filing. Stock positions
+              only; options and bonds are in the CSV.
+            </span>
+            {page.pages > 1 && (
+              <nav class="pager" aria-label="Pages">
+                {page.page > 1 && <a href={tabHref(tab, page.page - 1)}>Previous</a>}
+                <span class="num">
+                  {page.from}–{page.to} of {count(page.total)}
+                </span>
+                {page.page < page.pages && <a href={tabHref(tab, page.page + 1)}>Next</a>}
+              </nav>
+            )}
+          </div>
+        </section>
+
+        <div class="stack">
+          {briefing && (
+            <section class="card" aria-labelledby="briefing-title">
+              <p class="card-sub">
+                Written by Claude ({briefing.model}), {day(briefing.created_at, true)}
+              </p>
+              <h2 class="card-title" id="briefing-title">
+                Claude's read
+              </h2>
+              <p class="lede" style="font-size:15px">
+                {briefing.text}
+              </p>
+            </section>
+          )}
+          {weights.length > 0 && (
+            <section class="card" aria-labelledby="weights-title">
+              <h2 class="card-title" id="weights-title">
+                Sector weight change
+              </h2>
+              <p class="card-sub" style="margin-bottom:14px">
+                Percentage points of the 13F stock portfolio, {quarterLabel(prevQ)} to {label}
+              </p>
+              <ul class="bars">
+                {weights.map((w) => {
+                  const width = (Math.abs(w.change) / maxWeightChange) * 50;
+                  const positive = w.change >= 0;
+                  return (
+                    <li>
+                      <span>{w.sector}</span>
+                      <span class="bar-track" aria-hidden="true">
+                        <span class="bar-mid" />
+                        <span
+                          class="bar-fill"
+                          style={`${positive ? "left:50%" : `left:${(50 - width).toFixed(1)}%`};width:${width.toFixed(1)}%;background:${positive ? "var(--up)" : "var(--down)"}`}
+                        />
+                      </span>
+                      <span class={`num r ${positive ? "up" : "down"}`}>
+                        {points(w.change)}
+                        <span class="sr-only">
+                          {" "}
+                          points, from {pct(w.prev_weight)} to {pct(w.curr_weight)}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+          <section class="card" aria-labelledby="history-title">
+            <h2 class="card-title" id="history-title">
+              Filing history
+            </h2>
+            <ul class="list">
+              {(history?.filings ?? []).map((f) => (
+                <li>
+                  <span>
+                    <a class="primary" href={f.url}>
+                      {quarterLabel(f.quarter)} · {f.form}
+                    </a>
+                    <span class="secondary">
+                      {f.amendment_type ? `${f.amendment_type.toLowerCase()} · ` : ""}
+                      {f.table_missing
+                        ? "holdings table empty"
+                        : `${count(f.table_entry_total ?? f.row_count)} entries`}
+                    </span>
+                  </span>
+                  <span class="date">{day(f.filed_date, true)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+    </>
+  )}
+</Base>

@@ -1,0 +1,30 @@
+---
+import { previousQuarter, quarterLabel } from "../lib/format";
+
+interface Props {
+  quarters: string[];
+  current: string;
+  action: string;
+  extra?: Record<string, string>;
+}
+const { quarters, current, action, extra = {} } = Astro.props;
+---
+
+<form class="period-form" method="get" action={action}>
+  <label for="period">Reporting period</label>
+  <div class="row">
+    {Object.entries(extra).map(([name, value]) => (
+      <input type="hidden" name={name} value={value} />
+    ))}
+    <select id="period" name="q">
+      {[...quarters].reverse().map((q) => (
+        <option value={q} selected={q === current}>
+          {quarterLabel(q)} vs {quarterLabel(previousQuarter(q))}
+        </option>
+      ))}
+    </select>
+    <button class="button" type="submit">
+      Show
+    </button>
+  </div>
+</form>

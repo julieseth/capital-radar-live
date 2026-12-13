@@ -1,0 +1,85 @@
+---
+import { usd } from "../lib/format";
+import type { SectorFlow } from "../lib/types";
+
+interface Props {
+  flows: SectorFlow[];
+  limit?: number;
+  title?: string;
+  headingLevel?: 2 | 3;
+}
+const { flows, limit = 8, title = "Net buying by sector" } = Astro.props;
+const shown = flows.slice(0, limit === 0 ? flows.length : limit);
+const max = Math.max(1, ...shown.map((f) => Math.abs(f.net_flow_usd)));
+const top = flows[0];
+const bottom = flows.at(-1);
+const summary =
+  top && bottom
+    ? `Most net buying: ${top.sector} (${usd(top.net_flow_usd, true)}). Most net selling: ${bottom.sector} (${usd(bottom.net_flow_usd, true)}).`
+    : "No changes this quarter.";
+---
+
+<section class="card chart" aria-labelledby="sector-flow-title">
+  <div class="card-head">
+    <div>
+      <h2 class="card-title" id="sector-flow-title">
+        {title}
+      </h2>
+      <p class="card-sub">Estimated flow: share change × quarter-end price from the filing</p>
+    </div>
+  </div>
+  <ul class="bars" aria-describedby="sector-flow-desc">
+    {shown.map((f) => {
+      const width = (Math.abs(f.net_flow_usd) / max) * 50;
+      const positive = f.net_flow_usd >= 0;
+      return (
+        <li>
+          <span>{f.sector}</span>
+          <span class="bar-track" aria-hidden="true">
+            <span class="bar-mid" />
+            <span
+              class="bar-fill"
+              style={`${positive ? "left:50%" : `left:${(50 - width).toFixed(1)}%`};width:${width.toFixed(1)}%;background:${positive ? "var(--up)" : "var(--down)"}`}
+            />
+          </span>
+          <span class={`num r ${positive ? "up" : "down"}`}>{usd(f.net_flow_usd, true)}</span>
+        </li>
+      );
+    })}
+  </ul>
+  <p id="sector-flow-desc" class="card-sub" style="margin-top:12px">
+    {summary}
+  </p>
+  <details class="chart-table">
+    <summary>Show buying and selling by sector</summary>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Estimated buying, selling and net flow by sector</caption>
+        <thead>
+          <tr>
+            <th scope="col">Sector</th>
+            <th scope="col" class="r">
+              Bought
+            </th>
+            <th scope="col" class="r">
+              Sold
+            </th>
+            <th scope="col" class="r">
+              Net
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {flows.map((f) => (
+            <tr>
+              <th scope="row">{f.sector}</th>
+              <td class="num r">{usd(f.buy_flow_usd, true)}</td>
+              <td class="num r">{usd(f.sell_flow_usd, true)}</td>
+              <td class="num r">{usd(f.net_flow_usd, true)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>

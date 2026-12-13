@@ -1,0 +1,9 @@
+# Only what the Dockerfile copies: sources, lockfile and the data snapshot.
+*
+!package.json
+!package-lock.json
+!astro.config.mjs
+!tsconfig.json
+!public/
+!src/
+!snapshot/

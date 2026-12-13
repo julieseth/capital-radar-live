@@ -1,0 +1,79 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  REGION: us-east1
+  SERVICE: web
+
+jobs:
+  deploy:
+    # Skipped until Terraform has created the deployer and the repo variable is set.
+    if: github.ref == 'refs/heads/main' && vars.GCP_WEB_DEPLOY_SA != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download and check the data snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(jq -r .release web/snapshot.json)
+          asset=$(jq -r .asset web/snapshot.json)
+          sha=$(jq -r .sha256 web/snapshot.json)
+          gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP"
+          echo "$sha  $RUNNER_TEMP/$asset" | sha256sum --check --strict
+          mkdir -p web/snapshot
+          tar -xzf "$RUNNER_TEMP/$asset" -C web/snapshot --no-same-owner --no-same-permissions
+          # The image may hold the exported JSON and nothing else.
+          others=$(find web/snapshot ! -type d ! -name '*.json' | head -5)
+          if [ -n "$others" ]; then echo "unexpected files in the snapshot: $others"; exit 1; fi
+          test -f web/snapshot/meta.json
+          echo "files: $(find web/snapshot -type f | wc -l)"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WEB_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Build and push the image
+        id: image
+        run: |
+          image="$REGION-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/web/site:${GITHUB_SHA}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --pull -t "$image" web
+          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "$REGION" \
+            --image "${{ steps.image.outputs.image }}" \
+            --quiet
+
+      - name: Smoke test
+        run: |
+          url=$(gcloud run services describe "$SERVICE" --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "$REGION" --format='value(status.url)')
+          for path in / /institutions /stocks /filings /sectors /methodology /how-i-built-this; do
+            body=$(curl --fail --silent --show-error --retry 3 "$url$path")
+            grep -q "Not investment advice" <<<"$body" || { echo "$path: footer missing"; exit 1; }
+            echo "ok $path"
+          done

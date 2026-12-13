@@ -77,7 +77,7 @@ Status: approved by the owner on 2026-12-13, with the recommended answers to dec
   - a Cloud Run service: no minimum instances, at most 2, 512 MiB, open to the public
   - a `web-runtime` service account with no roles
   - a `web-deployer` service account that can only push images to that repository and deploy that one service, and can be used only by workflow runs on `main` (pull requests can't use it)
-  - domain mappings for the main domain and `www`
+  - domain mappings for the main domain and `www` (changed after merge: made by hand with gcloud, because Search Console does not accept a service account as a domain owner)
   - outputs listing the DNS records to add
 - Terraform won't touch the container image, so deploys and `apply` don't overwrite each other.
 - `.github/workflows/deploy-web.yml`: on each merge to `main` that changes `web/`, plus a manual trigger. It downloads the snapshot, builds and pushes the image, and deploys it.
@@ -96,7 +96,7 @@ Status: approved by the owner on 2026-12-13, with the recommended answers to dec
 
 1. Run `gcloud domains verify capitalradarlive.com` in Cloud Shell, which opens Search Console.
 2. Add the TXT record it gives you at GoDaddy.
-3. In Search Console, add `terraform-deployer@capital-radar-live-js26.iam.gserviceaccount.com` as a verified owner.
+3. ~~In Search Console, add `terraform-deployer` as a verified owner.~~ Not possible: Search Console rejects service accounts ("email not found"). The owner creates the two mappings with gcloud instead; see `infra/bootstrap/README.md`.
 
 **C. Publishing the data snapshot,** with approval: `gh release create data-2026-12-13 exports.tar.gz`. This is public, since the repo is public. It costs nothing.
 

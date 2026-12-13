@@ -18,15 +18,3 @@ variable "wif_provider" {
     error_message = "wif_provider must look like projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>."
   }
 }
-
-variable "domain" {
-  description = "The site's domain."
-  type        = string
-  default     = "capitalradarlive.com"
-}
-
-variable "map_domain" {
-  description = "Map the domain and www to the service. Needs the domain verified in Search Console, with terraform-deployer as an owner."
-  type        = bool
-  default     = true
-}

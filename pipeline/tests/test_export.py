@@ -22,7 +22,7 @@ from capital_radar.pipeline import build_holdings, compute_changes, sync_institu
 from capital_radar.quarters import Quarter
 from capital_radar.watchlist import Institution
 
-SOV, ENDOW, PENSION = 900010, 900030, 900020
+SOV, ENDOW, PENSION, WEALTH = 900010, 900030, 900020, 900040
 BASELINE, Q2, Q3 = Quarter(2026, 1), Quarter(2026, 2), Quarter(2026, 3)
 
 A, B, C, D, E = "AAAAAAAA1", "BBBBBBBB2", "CCCCCCCC3", "DDDDDDDD4", "EEEEEEEE5"
@@ -37,14 +37,24 @@ def prn(cusip: str, amount: int, value: int) -> Row:
 
 
 def add_filing(
-    conn: sqlite3.Connection, cik: int, seq: int, quarter: Quarter, filed: str, rows: list[Row]
+    conn: sqlite3.Connection,
+    cik: int,
+    seq: int,
+    quarter: Quarter,
+    filed: str,
+    rows: list[Row],
+    cover_value: int | None = None,
 ) -> None:
+    """cover_value: the cover page's tableValueTotal; defaults to the rows' total."""
     accession = f"{cik:010d}-26-{seq:06d}"
+    if cover_value is None:
+        cover_value = sum(r.value_usd for r in rows)
     with conn:
         conn.execute(
             "INSERT INTO filings (accession, cik, form, period, filed_date, report_type, "
-            "row_count) VALUES (?, ?, '13F-HR', ?, ?, '13F HOLDINGS REPORT', ?)",
-            (accession, cik, quarter.period.isoformat(), filed, len(rows)),
+            "table_entry_total, table_value_total, row_count) "
+            "VALUES (?, ?, '13F-HR', ?, ?, '13F HOLDINGS REPORT', ?, ?, ?)",
+            (accession, cik, quarter.period.isoformat(), filed, len(rows), cover_value, len(rows)),
         )
         conn.executemany(
             "INSERT INTO filing_rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -75,6 +85,7 @@ def sample_db() -> sqlite3.Connection:
             ),
             Institution("Example College", "endowment", "x", ENDOW, "TRUSTEES OF EXAMPLE COLLEGE"),
             Institution("Example Pension", "public_pension", "x", PENSION, "EXAMPLE PENSION"),
+            Institution("Example Wealth Fund", "sovereign_wealth", "x", WEALTH, "EXAMPLE WEALTH"),
         ],
     )
     add_filing(
@@ -101,6 +112,18 @@ def sample_db() -> sqlite3.Connection:
     add_filing(conn, PENSION, 1, BASELINE, "2026-05-13", [sh(A, 50, 5_000), sh(B, 80, 8_000)])
     add_filing(conn, PENSION, 2, Q2, "2026-08-12", [Row("NA", "NA", "000000000", 0, 0, "SH", "")])
     add_filing(conn, PENSION, 3, Q3, "2026-11-04", [sh(A, 60, 3_300)])
+    # The wealth fund's Q2 table holds only the placeholder row, but its cover
+    # page reports $90,000 of holdings: the table is missing, not withheld.
+    add_filing(conn, WEALTH, 1, BASELINE, "2026-05-11", [sh(B, 900, 90_000)])
+    add_filing(
+        conn,
+        WEALTH,
+        2,
+        Q2,
+        "2026-08-11",
+        [Row("NA", "NA", "000000000", 0, 0, "SH", "")],
+        cover_value=90_000,
+    )
     # Q3: the college has not filed yet.
     add_filing(
         conn,
@@ -185,6 +208,18 @@ def test_key_numbers(tmp_path: Path) -> None:
         False,
     )
     assert pension_q2["changes"] == []
+    assert not pension_q2["table_missing"]  # withheld: the cover page totals are zero too
+
+    wealth_q2 = load("2026-Q2/institutions/900040.json")
+    assert (wealth_q2["disclosed"], wealth_q2["compared"], wealth_q2["table_missing"]) == (
+        False,
+        False,
+        True,
+    )
+    wealth_filing = next(f for f in wealth_q2["filings"] if f["quarter"] == "2026-Q2")
+    assert (wealth_filing["table_value_total"], wealth_filing["rows_value_usd"]) == (90_000, 0)
+    assert wealth_filing["table_missing"]
+    assert not load("2026-Q2/institutions/900010.json")["table_missing"]
     assert not load("2026-Q3/institutions/900020.json")["compared"]
 
     college_q3 = out / "2026-Q3/institutions/900030.json"

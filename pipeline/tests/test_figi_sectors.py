@@ -7,8 +7,10 @@ from datetime import date
 
 import httpx
 
+from capital_radar import db
 from capital_radar.figi import FigiClient, FigiMatch, pick_listing
 from capital_radar.http import RateLimiter
+from capital_radar.pipeline import refresh_sectors
 from capital_radar.sectors import (
     OTHER,
     form10_date,
@@ -73,6 +75,9 @@ def test_sic_ranges() -> None:
     assert sector_for_sic(3674, ranges) == "Information Technology"  # semiconductors
     assert sector_for_sic(7372, ranges) == "Information Technology"  # prepackaged software
     assert sector_for_sic(6022, ranges) == "Financials"  # state commercial banks
+    # Health insurers (Centene's SIC) follow GICS into Health Care, not Financials.
+    assert sector_for_sic(6324, ranges) == "Health Care"
+    assert sector_for_sic(6311, ranges) == "Financials"  # life insurance stays
     assert sector_for_sic(6798, ranges) == "Real Estate"  # REITs
     assert sector_for_sic(1311, ranges) == "Energy"  # crude petroleum and natural gas
     assert sector_for_sic(4911, ranges) == "Utilities"
@@ -103,3 +108,23 @@ def test_form10_date_is_the_latest_registration() -> None:
         form10_date({"filings": {"recent": {"form": ["S-1"], "filingDate": ["2026-05-20"]}}})
         is None
     )
+
+
+def test_refresh_sectors_applies_mapping_changes_without_sec_requests() -> None:
+    conn = db.connect(":memory:")
+    with conn:
+        conn.executemany(
+            "INSERT INTO securities (cusip, ticker, name, sector, sic, figi_checked, "
+            "sector_checked) VALUES (?, ?, ?, ?, ?, 'x', ?)",
+            [
+                # Mapped before health insurers moved to Health Care.
+                ("15135B101", "CNC", "CENTENE CORP", "Financials", 6324, "x"),
+                ("000000AA0", "BNK", "A BANK", "Financials", 6022, "x"),
+                # Not checked yet: map_sectors handles it, refresh leaves it alone.
+                ("000000BB0", "NEW", "NEW CO", None, None, None),
+            ],
+        )
+    assert refresh_sectors(conn) == 1
+    sectors = dict(conn.execute("SELECT ticker, sector FROM securities").fetchall())
+    assert sectors == {"CNC": "Health Care", "BNK": "Financials", "NEW": None}
+    assert refresh_sectors(conn) == 0

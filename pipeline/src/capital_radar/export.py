@@ -85,7 +85,7 @@ def _institutions(conn: sqlite3.Connection) -> dict[int, sqlite3.Row]:
     return {r["cik"]: r for r in conn.execute("SELECT * FROM institutions ORDER BY cik")}
 
 
-def _filing_json(f: sqlite3.Row, inst: sqlite3.Row | None) -> JSON:
+def _filing_json(f: sqlite3.Row, inst: sqlite3.Row | None, rows_value_usd: int) -> JSON:
     period = date.fromisoformat(f["period"])
     return {
         "accession": f["accession"],
@@ -99,7 +99,23 @@ def _filing_json(f: sqlite3.Row, inst: sqlite3.Row | None) -> JSON:
         "amendment_type": f["amendment_type"],
         "report_type": f["report_type"],
         "url": folder_url(f["cik"], f["accession"]) + "/",
+        # Cover-page totals as filed, next to what the information table held.
+        "table_entry_total": f["table_entry_total"],
+        "table_value_total": f["table_value_total"],
+        "row_count": f["row_count"],
+        "rows_value_usd": rows_value_usd,
+        "table_missing": _table_missing(f, rows_value_usd),
     }
+
+
+def _table_missing(f: sqlite3.Row, rows_value_usd: int) -> bool:
+    """The cover page reports holdings worth something, but the information table
+    holds nothing of value (only a placeholder row, or no rows at all).
+
+    This is not confidential treatment of the whole table, whose cover page
+    totals are zero as well. Filers usually correct it with an amendment.
+    """
+    return bool((f["table_value_total"] or 0) > 0 and rows_value_usd == 0)
 
 
 def _week_start(day: str) -> str:
@@ -113,6 +129,15 @@ class Exporter:
         self.quarters = quarters
         self.institutions = _institutions(conn)
         self.securities = load_securities(conn)
+        self.rows_value = {
+            r[0]: r[1] or 0
+            for r in conn.execute(
+                "SELECT accession, SUM(value_usd) FROM filing_rows GROUP BY accession"
+            )
+        }
+
+    def _filing_json(self, f: sqlite3.Row, inst: sqlite3.Row | None) -> JSON:
+        return _filing_json(f, inst, self.rows_value.get(f["accession"], 0))
 
     def _rows(self, table: str, period: str, cik: int | None) -> list[sqlite3.Row]:
         sql = f"SELECT * FROM {table} WHERE period = ?"
@@ -264,12 +289,13 @@ class Exporter:
         stock_changes = [c for c in changes if _is_stock(c)]
         status_counts = Counter(c["status"] for c in stock_changes if not _excluded(c))
         filings = [
-            _filing_json(f, inst)
+            self._filing_json(f, inst)
             for f in self.conn.execute(
                 "SELECT * FROM filings WHERE cik = ? ORDER BY filed_date DESC, accession DESC",
                 (cik,),
             )
         ]
+        disclosed = sum(h["value_usd"] for h in holdings) > 0
         return {
             "cik": cik,
             "label": inst["label"],
@@ -277,8 +303,12 @@ class Exporter:
             "edgar_name": inst["edgar_name"],
             "quarter": quarter.label,
             "filed": any(f["period"] == period for f in filings),
-            # Filed, but the holdings are withheld (confidential treatment).
-            "disclosed": sum(h["value_usd"] for h in holdings) > 0,
+            # Filed, but no holdings: withheld (confidential treatment) or missing.
+            "disclosed": disclosed,
+            # Missing, not withheld: the cover page reports holdings that the
+            # information table does not contain. See _table_missing.
+            "table_missing": not disclosed
+            and any(f["table_missing"] for f in filings if f["period"] == period),
             "compared": bool(changes),
             "headline": {
                 "positions": sum(1 for h in holdings if _is_stock(h)),
@@ -421,7 +451,7 @@ class Exporter:
                 {
                     "quarter": q.label,
                     "filings": [
-                        _filing_json(f, self.institutions.get(f["cik"]))
+                        self._filing_json(f, self.institutions.get(f["cik"]))
                         for f in self._filings(q.period.isoformat())
                     ],
                 },

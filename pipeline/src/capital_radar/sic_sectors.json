@@ -232,6 +232,12 @@
       "sector": "Real Estate"
     },
     {
+      "from": 6324,
+      "to": 6324,
+      "sector": "Health Care",
+      "note": "Hospital and medical service plans (health insurers such as Centene, UnitedHealth). GICS puts managed care in Health Care, not Financials."
+    },
+    {
       "from": 6000,
       "to": 6799,
       "sector": "Financials"

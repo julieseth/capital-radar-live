@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns1:edgarSubmission xmlns:ns1="http://www.sec.gov/edgar/thirteenffiler">
+  <ns1:formData>
+    <ns1:coverPage>
+      <ns1:reportCalendarOrQuarter>09-30-2026</ns1:reportCalendarOrQuarter>
+      <ns1:isAmendment>true</ns1:isAmendment>
+      <ns1:amendmentInfo><ns1:amendmentType>NEW HOLDINGS</ns1:amendmentType></ns1:amendmentInfo>
+      <ns1:reportType>13F HOLDINGS REPORT</ns1:reportType>
+    </ns1:coverPage>
+  </ns1:formData>
+</ns1:edgarSubmission>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<n1:informationTable xmlns:n1="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+  <n1:infoTable>
+    <n1:nameOfIssuer>EXAMPLE RETAIL CO</n1:nameOfIssuer><n1:titleOfClass>COM</n1:titleOfClass>
+    <n1:cusip>88888C103</n1:cusip><n1:value>90000</n1:value>
+    <n1:shrsOrPrnAmt><n1:sshPrnamt>1000</n1:sshPrnamt><n1:sshPrnamtType>SH</n1:sshPrnamtType></n1:shrsOrPrnAmt>
+  </n1:infoTable>
+</n1:informationTable>

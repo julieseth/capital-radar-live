@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">
+  <infoTable>
+    <nameOfIssuer>EXAMPLE TECH INC</nameOfIssuer><titleOfClass>COM</titleOfClass>
+    <cusip>012345AB7</cusip><value>1000000</value>
+    <shrsOrPrnAmt><sshPrnamt>5000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+    <investmentDiscretion>SOLE</investmentDiscretion>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>EXAMPLE TECH INC</nameOfIssuer><titleOfClass>COM</titleOfClass>
+    <cusip>12345AB7</cusip><value>200000</value>
+    <shrsOrPrnAmt><sshPrnamt>1000</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+    <investmentDiscretion>DFND</investmentDiscretion>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>EXAMPLE TECH INC</nameOfIssuer><titleOfClass>CALL</titleOfClass>
+    <cusip>012345AB7</cusip><value>40000</value>
+    <shrsOrPrnAmt><sshPrnamt>200</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+    <putCall>Call</putCall>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>EXAMPLE BIOTECH</nameOfIssuer><titleOfClass>NOTE 1.5% 2030</titleOfClass>
+    <cusip>99999z101</cusip><value>10000</value>
+    <shrsOrPrnAmt><sshPrnamt>10,000</sshPrnamt><sshPrnamtType>PRN</sshPrnamtType></shrsOrPrnAmt>
+  </infoTable>
+  <infoTable>
+    <nameOfIssuer>EXAMPLE BANK CORP</nameOfIssuer><titleOfClass>COM</titleOfClass>
+    <cusip>77777710 4</cusip><value>1500</value>
+    <shrsOrPrnAmt><sshPrnamt>30</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt>
+  </infoTable>
+</informationTable>

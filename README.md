@@ -60,6 +60,8 @@ terraform -chdir=infra init -backend=false && terraform -chdir=infra validate
 
 Holdings come from SEC EDGAR 13F-HR filings; tickers from OpenFIGI; sectors from each issuer's SEC SIC code, mapped to broad sectors (an approximation of GICS). 13F data covers long US-listed equities only, with no short positions, up to 45 days of delay, positions that may be hidden under confidential treatment, and no holdings run by outside managers on an institution's behalf. Dollar flows are estimates: share change times the quarter-end price implied by the filing.
 
+Corporate actions are separated from trading where the data allows: stock splits, CUSIP changes, likely acquisitions and likely spin-offs are flagged and not counted as buying or selling, and quarters whose holdings are withheld under confidential treatment are not compared. Shares received by holders of an acquired company in a stock-for-stock merger still appear as an increase in the acquirer.
+
 ## Cloud
 
 Everything runs on Google Cloud, in a dedicated project with a $10/month budget alert. A one-time bootstrap script, run by hand in Cloud Shell, creates the project, budget, Terraform state bucket and Workload Identity Federation (see [`infra/bootstrap/`](infra/bootstrap/README.md)). After that, GitHub Actions runs every `terraform plan` (on pull requests) and `apply` (on merge to `main`) without stored keys.

@@ -132,8 +132,11 @@ def cmd_run(settings: Settings, args: argparse.Namespace) -> int:
         sync_institutions(conn, tracked)
         run["new_filings"] = fetch_filings(conn, client, tracked, fetch_qs)
         print(f"new filings: {run['new_filings']}")
-        _rebuild(conn, fetch_qs)
+        build_holdings(conn)
+        # Ticker, sector and Form 10 data feed the corporate-action rules, so
+        # securities are mapped before changes are computed.
         _map(settings, conn, client)
+        print(f"changes: {compute_changes(conn, fetch_qs)}")
         files = export(conn, shown, settings.export_dir, db.now_iso())
         print(
             f"wrote {len(files)} files to {settings.export_dir} "

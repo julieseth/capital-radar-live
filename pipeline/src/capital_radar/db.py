@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS securities (
     name           TEXT,
     sector         TEXT,
     sic            INTEGER,
+    form10_date    TEXT,
     figi_checked   TEXT,
     sector_checked TEXT
 );
@@ -136,6 +137,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     for name in ("prev_cusip", "corp_action"):
         if name not in columns:
             conn.execute(f"ALTER TABLE changes ADD COLUMN {name} TEXT")
+    columns = {r["name"] for r in conn.execute("PRAGMA table_info(securities)")}
+    if "form10_date" not in columns:
+        conn.execute("ALTER TABLE securities ADD COLUMN form10_date TEXT")
     conn.commit()
 
 

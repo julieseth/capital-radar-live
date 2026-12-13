@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from capital_radar.diff import (
@@ -124,6 +126,8 @@ from capital_radar.diff import (  # noqa: E402
     issuer_key,
 )
 
+PERIOD = date(2026, 6, 30)
+
 
 def named(cusip: str, issuer: str, shares: int, value: int) -> Position:
     return Position(cusip, "SH", "", issuer, "COM", shares, value)
@@ -186,7 +190,7 @@ def test_acquisition_flags_mass_exits_only() -> None:
     # Five funds held TARGET; four exit it (80%), one sells part.
     rows = {cik: ({"TARGET001": 100, "OTHER0001": 50}, {"OTHER0001": 50}) for cik in range(1, 5)}
     rows[5] = ({"TARGET001": 100}, {"TARGET001": 60})
-    flagged = flag_corporate_actions(_quarter(rows))
+    flagged = flag_corporate_actions(_quarter(rows), PERIOD, {})
     assert _status(flagged, 1, "TARGET001") == (EXITED, ACQUISITION)
     exit_row = next(c for c in flagged[1] if c.cusip == "TARGET001")
     assert not exit_row.counts_as_sell
@@ -198,41 +202,47 @@ def test_a_real_sale_by_few_holders_is_not_an_acquisition() -> None:
     rows: dict[int, tuple[dict[str, int], dict[str, int]]] = {
         cik: ({"SOLD00001": 100}, {}) for cik in range(1, 4)
     }  # only 3 holders
-    flagged = flag_corporate_actions(_quarter(rows))
+    flagged = flag_corporate_actions(_quarter(rows), PERIOD, {})
     assert _status(flagged, 1, "SOLD00001") == (EXITED, None)
 
 
-def test_spin_off_needs_a_parent_with_a_constant_ratio() -> None:
-    # Each fund gets 1 SPINCO for every 4 PARENT shares, however much PARENT it holds.
-    sizes = {1: 400, 2: 1_000, 3: 2_400, 4: 800, 5: 1_200}
+def test_spin_off_needs_a_form_10_registration() -> None:
+    # Five funds receive SPINCO; its issuer filed a Form 10 two months earlier.
     rows = {
-        cik: ({"PARENT001": n, "BIGINDEX1": 7 * n + cik}, {"PARENT001": n, "SPINCO001": n // 4})
-        for cik, n in sizes.items()
+        cik: ({"PARENT001": 400 * cik}, {"PARENT001": 400 * cik, "SPINCO001": 100 * cik})
+        for cik in range(1, 6)
     }
-    flagged = flag_corporate_actions(_quarter(rows))
-    for cik in sizes:
+    flagged = flag_corporate_actions(_quarter(rows), PERIOD, {"SPINCO001": date(2026, 4, 10)})
+    for cik in range(1, 6):
         assert _status(flagged, cik, "SPINCO001") == (NEW, SPIN_OFF)
+    row = next(c for c in flagged[1] if c.cusip == "SPINCO001")
+    assert not row.counts_as_buy
+    assert row.est_flow_usd is None
+
+
+def test_old_form_10_does_not_make_a_spin_off() -> None:
+    rows: dict[int, tuple[dict[str, int], dict[str, int]]] = {
+        cik: ({}, {"OLDSPIN01": 100 * cik}) for cik in range(1, 6)
+    }
+    flagged = flag_corporate_actions(_quarter(rows), PERIOD, {"OLDSPIN01": date(2024, 1, 5)})
+    assert _status(flagged, 1, "OLDSPIN01") == (NEW, None)
 
 
 def test_ipo_bought_by_many_is_still_buying() -> None:
-    # Allocations unrelated to any existing holding.
-    allocations = {1: 500, 2: 120, 3: 900, 4: 75, 5: 300}
+    # An IPO registers on Form S-1, so it has no Form 10 date.
     rows = {
-        cik: ({"PARENT001": 1_000 * cik}, {"PARENT001": 1_000 * cik, "IPOCO0001": n})
-        for cik, n in allocations.items()
+        cik: ({"PARENT001": 1_000}, {"PARENT001": 1_000, "IPOCO0001": 50 * cik})
+        for cik in range(1, 6)
     }
-    flagged = flag_corporate_actions(_quarter(rows))
+    flagged = flag_corporate_actions(_quarter(rows), PERIOD, {})
     assert _status(flagged, 1, "IPOCO0001") == (NEW, None)
     assert next(c for c in flagged[1] if c.cusip == "IPOCO0001").counts_as_buy
 
 
-def test_index_addition_already_held_by_someone_is_still_buying() -> None:
-    # Index funds buy in proportion to fund size (a constant ratio to every other
-    # holding), but one fund already held the stock, so it is not brand new.
-    sizes = {1: 400, 2: 1_000, 3: 2_400, 4: 800, 5: 1_200}
-    rows = {
-        cik: ({"PARENT001": n}, {"PARENT001": n, "ADDED0001": n // 4}) for cik, n in sizes.items()
+def test_security_already_held_is_never_a_spin_off() -> None:
+    rows: dict[int, tuple[dict[str, int], dict[str, int]]] = {
+        cik: ({}, {"ADDED0001": 100 * cik}) for cik in range(1, 6)
     }
     rows[6] = ({"ADDED0001": 50}, {"ADDED0001": 50})
-    flagged = flag_corporate_actions(_quarter(rows))
+    flagged = flag_corporate_actions(_quarter(rows), PERIOD, {"ADDED0001": date(2026, 5, 1)})
     assert _status(flagged, 1, "ADDED0001") == (NEW, None)

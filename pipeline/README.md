@@ -40,6 +40,11 @@ exports/{YYYY-Qn}/            overview, top_adds, top_exits, filings_feed, summa
 | Flow = share change × implied price (value ÷ shares) | `diff.py` |
 | Split flag: clean k:1 or 1:k share ratio with value within 0.8–1.25×; not counted as a buy or sell | `diff.py` |
 | Options and PRN rows never count as stock buying | `diff.py`, `export.py` |
-| An institution is compared only when it filed for both quarters | `pipeline.py` |
+| Confidential-treatment placeholder rows (CUSIP `000000000`) are not positions; a quarter with no disclosed holdings is withheld | `infotable.py`, `pipeline.py` |
+| An institution is compared only when it disclosed holdings for both quarters | `pipeline.py` |
+| CUSIP change: an exit and a new position with the same 6-character issuer code or normalized issuer name are one continuing position | `diff.py` |
+| Likely acquisition: ≥75% of a stock's prior holders (at least 4) exit it; not counted as selling | `diff.py` |
+| Likely spin-off: a brand-new security opened by ≥4 institutions whose issuer filed a Form 10 / 20-F registration in the prior 12 months; not counted as buying | `diff.py`, `sectors.py` |
+| Tickers come only from US listings; a delisted stock keeps no ticker and is keyed by CUSIP | `figi.py` |
 
 Each rule has a fixture-based test in `tests/`. `tests/test_export.py` is a golden-file test; after an intended format change, run `uv run pytest --update-golden` and review the diff.

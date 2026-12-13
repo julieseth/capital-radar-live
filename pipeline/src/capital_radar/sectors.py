@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from importlib import resources
 from typing import Any
 
@@ -44,6 +45,21 @@ def ticker_to_cik(company_tickers: Mapping[str, Any]) -> dict[str, int]:
         for row in company_tickers.values()
         if isinstance(row, Mapping) and "ticker" in row and "cik_str" in row
     }
+
+
+# Registration forms a spun-off company files to list its shares.
+SPIN_OFF_FORMS = frozenset({"10-12B", "10-12B/A", "10-12G", "10-12G/A", "20FR12B", "20FR12B/A"})
+
+
+def form10_date(submissions: Mapping[str, Any]) -> date | None:
+    """Latest Form 10 / 20-F registration date in the issuer's recent filings."""
+    recent = submissions.get("filings", {}).get("recent", {})
+    dates = [
+        d
+        for f, d in zip(recent.get("form", []), recent.get("filingDate", []), strict=False)
+        if f in SPIN_OFF_FORMS
+    ]
+    return date.fromisoformat(max(dates)) if dates else None
 
 
 def sic_from_submissions(submissions: Mapping[str, Any]) -> int | None:

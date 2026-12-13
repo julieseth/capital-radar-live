@@ -22,6 +22,7 @@ from capital_radar.infotable import Position, Row, aggregate, parse_info_table
 from capital_radar.quarters import PeriodError, Quarter, check_period
 from capital_radar.sectors import (
     COMPANY_TICKERS_URL,
+    form10_date,
     load_ranges,
     sec_ticker,
     sector_for_sic,
@@ -259,6 +260,12 @@ def compute_changes(conn: sqlite3.Connection, quarters: list[Quarter]) -> int:
     of exits.
     """
     filed = disclosed_periods(conn)
+    form10 = {
+        r[0]: date.fromisoformat(r[1])
+        for r in conn.execute(
+            "SELECT cusip, form10_date FROM securities WHERE form10_date IS NOT NULL"
+        )
+    }
     count = 0
     with conn:
         conn.execute("DELETE FROM changes")
@@ -269,7 +276,9 @@ def compute_changes(conn: sqlite3.Connection, quarters: list[Quarter]) -> int:
                 cik: compare(_positions(conn, cik, prev_p), _positions(conn, cik, curr_p))
                 for cik in ciks
             }
-            for cik, changes in sorted(flag_corporate_actions(by_cik).items()):
+            for cik, changes in sorted(
+                flag_corporate_actions(by_cik, curr_q.period, form10).items()
+            ):
                 conn.executemany(
                     "INSERT INTO changes (cik, period, cusip, share_type, put_call, issuer, "
                     "status, prev_shares, curr_shares, prev_value_usd, curr_value_usd, pct_change, "
@@ -338,20 +347,29 @@ def map_sectors(conn: sqlite3.Connection, client: SecClient) -> int:
         return 0
     ranges = load_ranges()
     ciks = ticker_to_cik(json.loads(client.get(COMPANY_TICKERS_URL)))
-    sic_by_cik: dict[int, int | None] = {}
+    info_by_cik: dict[int, tuple[int | None, date | None]] = {}
     for row in pending:
         cik = ciks.get(sec_ticker(row["ticker"]))
         sic: int | None = None
+        registered: date | None = None
         if cik is not None:
-            if cik not in sic_by_cik:
+            if cik not in info_by_cik:
                 try:
-                    sic_by_cik[cik] = sic_from_submissions(fetch_json(client, submissions_url(cik)))
+                    subs = fetch_json(client, submissions_url(cik))
+                    info_by_cik[cik] = (sic_from_submissions(subs), form10_date(subs))
                 except NotFoundError:
-                    sic_by_cik[cik] = None
-            sic = sic_by_cik[cik]
+                    info_by_cik[cik] = (None, None)
+            sic, registered = info_by_cik[cik]
         with conn:
             conn.execute(
-                "UPDATE securities SET sic = ?, sector = ?, sector_checked = ? WHERE cusip = ?",
-                (sic, sector_for_sic(sic, ranges), db.now_iso(), row["cusip"]),
+                "UPDATE securities SET sic = ?, sector = ?, form10_date = ?, sector_checked = ? "
+                "WHERE cusip = ?",
+                (
+                    sic,
+                    sector_for_sic(sic, ranges),
+                    registered.isoformat() if registered else None,
+                    db.now_iso(),
+                    row["cusip"],
+                ),
             )
     return len(pending)

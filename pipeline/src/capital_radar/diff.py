@@ -20,11 +20,10 @@ Corporate actions, which a 13F diff would otherwise show as trades:
 - Likely acquisition: at least 75% of a stock's prior holders (and at least 4)
   exit it in the same quarter.
 - Likely spin-off: a brand-new security (no tracked institution held it the
-  quarter before) that at least 4 institutions open, where at least 75% of
-  them held one parent stock the quarter before with new shares within 5% of
-  a common ratio to their parent shares (a pro-rata distribution). An IPO has
-  no such parent and an index addition is usually held by someone already, so
-  both still count as buying.
+  quarter before) that at least 4 institutions open, whose issuer filed a
+  Form 10 (10-12B, 10-12G) or 20-F (20FR12B) registration in the 12 months to
+  quarter end. That is the form a spun-off company uses to list its shares; an
+  IPO registers on Form S-1 instead, so IPO buying still counts.
 Flagged acquisition and spin-off rows, like splits, are left out of buy and
 sell counts and have no flow.
 """
@@ -32,10 +31,10 @@ sell counts and have no flow.
 from __future__ import annotations
 
 import re
-import statistics
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from datetime import date, timedelta
 
 from capital_radar.infotable import Position
 
@@ -57,7 +56,7 @@ _EXCLUDED_ACTIONS = frozenset({ACQUISITION, SPIN_OFF})
 
 CORP_ACTION_SHARE = 0.75
 CORP_ACTION_MIN_HOLDERS = 4
-SPIN_RATIO_TOLERANCE = 0.05
+SPIN_OFF_WINDOW_DAYS = 365
 
 Key = tuple[str, str, str]
 
@@ -245,25 +244,29 @@ def _excluded(change: Change, action: str) -> Change:
     return replace(change, corp_action=action, est_flow_usd=None)
 
 
-def flag_corporate_actions(by_cik: Mapping[int, list[Change]]) -> dict[int, list[Change]]:
-    """Flag likely acquisitions and spin-offs across all institutions of one quarter."""
+def flag_corporate_actions(
+    by_cik: Mapping[int, list[Change]], period: date, form10: Mapping[str, date]
+) -> dict[int, list[Change]]:
+    """Flag likely acquisitions and spin-offs across all institutions of one quarter.
+
+    `form10` maps a CUSIP to the latest date its issuer filed a Form 10 (or
+    20-F) registration, the form a spun-off company uses to list its shares.
+    """
     holders_prev: dict[str, set[int]] = defaultdict(set)
     exited: dict[str, set[int]] = defaultdict(set)
     opened: dict[str, set[int]] = defaultdict(set)
-    prev_shares: dict[int, dict[str, int]] = defaultdict(dict)
-    new_shares: dict[tuple[int, str], int] = {}
     for cik, changes in by_cik.items():
         for c in changes:
-            if not c.is_stock or c.split_flag or c.corp_action:
+            if not c.is_stock:
                 continue
             if c.prev_shares > 0:
                 holders_prev[c.cusip].add(cik)
-                prev_shares[cik][c.cusip] = c.prev_shares
+            if c.split_flag or c.corp_action:
+                continue
             if c.status == EXITED:
                 exited[c.cusip].add(cik)
             elif c.status == NEW:
                 opened[c.cusip].add(cik)
-                new_shares[(cik, c.cusip)] = c.curr_shares
 
     acquired = {
         cusip
@@ -271,12 +274,14 @@ def flag_corporate_actions(by_cik: Mapping[int, list[Change]]) -> dict[int, list
         if len(holders) >= CORP_ACTION_MIN_HOLDERS
         and len(exited[cusip]) >= CORP_ACTION_SHARE * len(holders)
     }
+    since = period - timedelta(days=SPIN_OFF_WINDOW_DAYS)
     spun = {
         cusip
         for cusip, ciks in opened.items()
         if len(ciks) >= CORP_ACTION_MIN_HOLDERS
         and not holders_prev.get(cusip)
-        and _has_parent(cusip, ciks, prev_shares, new_shares)
+        and cusip in form10
+        and since <= form10[cusip] <= period
     }
 
     out: dict[int, list[Change]] = {}
@@ -290,30 +295,3 @@ def flag_corporate_actions(by_cik: Mapping[int, list[Change]]) -> dict[int, list
             flagged.append(c)
         out[cik] = flagged
     return out
-
-
-def _has_parent(
-    cusip: str,
-    ciks: set[int],
-    prev_shares: Mapping[int, Mapping[str, int]],
-    new_shares: Mapping[tuple[int, str], int],
-) -> bool:
-    """Is there a stock the new holders all held, with shares in a constant ratio?"""
-    need = CORP_ACTION_SHARE * len(ciks)
-    common: dict[str, int] = defaultdict(int)
-    for cik in ciks:
-        for parent in prev_shares.get(cik, {}):
-            common[parent] += 1
-    for parent, count in common.items():
-        if parent == cusip or count < need:
-            continue
-        ratios = [
-            new_shares[(cik, cusip)] / prev_shares[cik][parent]
-            for cik in ciks
-            if parent in prev_shares.get(cik, {})
-        ]
-        median = statistics.median(ratios)
-        close = sum(1 for r in ratios if abs(r - median) <= SPIN_RATIO_TOLERANCE * median)
-        if median > 0 and close >= need:
-            return True
-    return False

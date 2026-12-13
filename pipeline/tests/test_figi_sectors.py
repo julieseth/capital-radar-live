@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import httpx
 
@@ -10,6 +11,7 @@ from capital_radar.figi import FigiClient, FigiMatch, pick_listing
 from capital_radar.http import RateLimiter
 from capital_radar.sectors import (
     OTHER,
+    form10_date,
     load_ranges,
     sec_ticker,
     sector_for_sic,
@@ -85,3 +87,19 @@ def test_ticker_lookup_and_sic_parsing() -> None:
     assert sec_ticker("xmpl.b") == "XMPL-B"
     assert sic_from_submissions({"sic": "3674"}) == 3674
     assert sic_from_submissions({"sic": ""}) is None
+
+
+def test_form10_date_is_the_latest_registration() -> None:
+    subs = {
+        "filings": {
+            "recent": {
+                "form": ["8-K", "10-12B/A", "10-12B", "S-1"],
+                "filingDate": ["2026-07-01", "2026-06-08", "2026-03-03", "2025-01-02"],
+            }
+        }
+    }
+    assert form10_date(subs) == date(2026, 6, 8)
+    assert (
+        form10_date({"filings": {"recent": {"form": ["S-1"], "filingDate": ["2026-05-20"]}}})
+        is None
+    )

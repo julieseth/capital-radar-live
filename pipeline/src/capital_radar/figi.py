@@ -43,6 +43,13 @@ def pick_listing(data: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
     return None
 
 
+def id_type(cusip: str) -> str:
+    """OpenFIGI identifier type. A CUSIP that starts with a letter is a CINS
+    number (a non-US issuer, e.g. G for Bermuda or the Cayman Islands), which
+    OpenFIGI matches only as ID_CINS."""
+    return "ID_CINS" if cusip[:1].isalpha() else "ID_CUSIP"
+
+
 class FigiClient:
     def __init__(
         self,
@@ -86,7 +93,7 @@ class FigiClient:
         """Map CUSIPs in batches; `on_batch` stores each batch so a rerun resumes."""
         for start in range(0, len(cusips), self.batch_size):
             batch = list(cusips[start : start + self.batch_size])
-            jobs = [{"idType": "ID_CUSIP", "idValue": c} for c in batch]
+            jobs = [{"idType": id_type(c), "idValue": c} for c in batch]
             matches: list[FigiMatch] = []
             for cusip, item in zip(batch, self._post(jobs), strict=True):
                 listing = pick_listing(item.get("data") or [])

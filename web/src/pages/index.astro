@@ -1,0 +1,303 @@
+---
+import CategoryLegend from "../components/CategoryLegend.astro";
+import FilingActivity from "../components/FilingActivity.astro";
+import MixBar from "../components/MixBar.astro";
+import PeriodPicker from "../components/PeriodPicker.astro";
+import SectorFlows from "../components/SectorFlows.astro";
+import SecurityCell from "../components/SecurityCell.astro";
+import Sparkline from "../components/Sparkline.astro";
+import Base from "../layouts/Base.astro";
+import { store } from "../lib/data";
+import {
+  CATEGORY_LABELS,
+  count,
+  day,
+  previousQuarter,
+  quarterLabel,
+  timestamp,
+  usd,
+  usdExact,
+  withQuarter,
+} from "../lib/format";
+
+const meta = await store.meta();
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const [overview, adds, exits, feed, summaries] = await Promise.all([
+  store.overview(q),
+  store.topAdds(q),
+  store.topExits(q),
+  store.filings(q),
+  store.summaries(q),
+]);
+const h = overview.headline;
+const hist = overview.history;
+const prev = hist.at(-2);
+const link = (href: string) => withQuarter(href, q, meta.latest_quarter);
+const label = quarterLabel(q);
+const latestFilings = feed.filings.slice(0, 6);
+const briefing = summaries.quarter_summary;
+---
+
+<Base title="Overview" crumbs={[{ label: "Overview" }]} active="overview">
+  <section class="page-head" aria-labelledby="page-title">
+    <div>
+      <div class="pills">
+        <span class="pill">
+          <span class="dot" aria-hidden="true"></span>Snapshot · data as of{" "}
+          {timestamp(meta.generated_at)}
+        </span>
+      </div>
+      <h1 class="headline" id="page-title">
+        What long-term money
+        <span class="dim">bought in {label}.</span>
+      </h1>
+      <p class="lede">
+        Quarter-over-quarter 13F changes from {meta.institutions_tracked} sovereign wealth funds,
+        public pensions, endowments and foundations, pulled straight from SEC EDGAR.
+      </p>
+    </div>
+    <PeriodPicker quarters={meta.quarters} current={q} action="/" />
+  </section>
+
+  <section class="stats" aria-label={`Headline numbers for ${label}`}>
+    <div class="card stat">
+      <span class="stat-label">Institutions reporting</span>
+      <a class="stat-value" href={link("/institutions")}>
+        {h.institutions_filed}
+        <small> / {overview.institutions_tracked}</small>
+      </a>
+      <span class="stat-note">
+        {h.institutions_compared} compared with {quarterLabel(previousQuarter(q))}
+      </span>
+      <Sparkline values={hist.map((x) => x.institutions_filed)} />
+    </div>
+    <div class="card stat">
+      <span class="stat-label">New positions</span>
+      <a class="stat-value" href={link("/stocks?sort=buyers")}>
+        {count(h.new_positions)}
+      </a>
+      <span class="stat-note">
+        {count(h.exits)} full exits
+        {prev ? ` · ${count(prev.new_positions)} new in ${quarterLabel(prev.quarter)}` : ""}
+      </span>
+      <Sparkline values={hist.map((x) => x.new_positions)} stroke="#FFC24B" />
+    </div>
+    <div class="card stat">
+      <span class="stat-label">Positions bought / sold</span>
+      <a class="stat-value" href={link("/stocks?sort=buyers")}>
+        {count(h.buys)}
+        <small> / {count(h.sells)}</small>
+      </a>
+      <span class="stat-note">New or increased vs decreased or exited</span>
+      <Sparkline values={hist.map((x) => x.buys)} stroke="#3EE6A0" />
+    </div>
+    <div class="card stat stat-accent">
+      <span class="stat-label">Est. net buying</span>
+      <a class="stat-value" href={link("/sectors")} title={usdExact(h.net_flow_usd)}>
+        {usd(h.net_flow_usd, true)}
+      </a>
+      <span class="stat-note">Share change × quarter-end price</span>
+      <Sparkline values={hist.map((x) => x.net_flow_usd)} stroke="#FFFFFF" />
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <FilingActivity weeks={overview.filings_by_week} quarter={label} />
+    <SectorFlows flows={overview.net_flow_by_sector} />
+  </div>
+
+  <div class="grid-main-side">
+    <section class="card" aria-labelledby="most-added-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="most-added-title">
+            Most-added stocks
+          </h2>
+          <p class="card-sub">Institutions that opened or grew a position in {label}</p>
+        </div>
+        <CategoryLegend />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">{`Most-added stocks in ${label}, by number of buyers`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Stock</th>
+              <th scope="col" class="r">
+                Buyers
+              </th>
+              <th scope="col" class="r">
+                Sellers
+              </th>
+              <th scope="col" class="r">
+                Net flow
+              </th>
+              <th scope="col" class="hide-sm">
+                Buyer mix
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {adds.stocks.slice(0, 10).map((s) => (
+              <tr>
+                <td>
+                  <SecurityCell
+                    ticker={s.ticker}
+                    cusip={s.cusip}
+                    name={s.name}
+                    href={link(`/stocks/${s.key}`)}
+                  />
+                </td>
+                <td class="num r">
+                  {s.buyers} <span class="muted">+{s.new_positions} new</span>
+                </td>
+                <td class="num r">{s.sellers}</td>
+                <td class={`num r ${s.net_flow_usd >= 0 ? "up" : "down"}`}>
+                  {usd(s.net_flow_usd, true)}
+                </td>
+                <td class="hide-sm">
+                  <MixBar mix={s.buyer_mix} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-foot">
+        <span>Split-adjusted rows and likely mergers are not counted as buying.</span>
+        <a href={link("/stocks?sort=buyers")}>See all stocks</a>
+      </div>
+    </section>
+
+    <div class="stack">
+      {briefing && (
+        <section class="card" aria-labelledby="briefing-title">
+          <p class="card-sub">
+            Written by Claude ({briefing.model}), {day(briefing.created_at, true)}
+          </p>
+          <h2 class="card-title" id="briefing-title">
+            Claude's read on {label}
+          </h2>
+          <p class="lede" style="font-size:15px">
+            {briefing.text}
+          </p>
+        </section>
+      )}
+      <section class="card" aria-labelledby="latest-filings-title">
+        <div class="card-head">
+          <h2 class="card-title" id="latest-filings-title">
+            Latest filings
+          </h2>
+          <a href={link("/filings")}>All</a>
+        </div>
+        <ul class="list">
+          {latestFilings.map((f) => (
+            <li>
+              <span>
+                <a class="primary" href={link(`/institutions/${f.cik}`)}>
+                  {f.institution}
+                </a>
+                <span class="secondary">
+                  <a href={f.url}>{f.form}</a>
+                  {f.amendment_type ? ` · ${f.amendment_type.toLowerCase()}` : ""}
+                  {f.table_missing
+                    ? " · holdings table empty"
+                    : f.table_entry_total !== null
+                      ? ` · ${count(f.table_entry_total)} entries`
+                      : ""}
+                  {f.category ? ` · ${CATEGORY_LABELS[f.category]}` : ""}
+                </span>
+              </span>
+              <span class="date">{day(f.filed_date)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card" aria-labelledby="most-exited-title">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="most-exited-title">
+            Most-exited stocks
+          </h2>
+          <p class="card-sub">Institutions that sold a whole position in {label}</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption class="sr-only">{`Stocks with the most full exits in ${label}`}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Stock</th>
+              <th scope="col" class="r">
+                Full exits
+              </th>
+              <th scope="col" class="r">
+                Net flow
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {exits.stocks.slice(0, 8).map((s) => (
+              <tr>
+                <td>
+                  <SecurityCell
+                    ticker={s.ticker}
+                    cusip={s.cusip}
+                    name={s.name}
+                    href={link(`/stocks/${s.key}`)}
+                  />
+                </td>
+                <td class="num r">{s.exits}</td>
+                <td class={`num r ${s.net_flow_usd >= 0 ? "up" : "down"}`}>
+                  {usd(s.net_flow_usd, true)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="how-title">
+      <div class="card-head">
+        <h2 class="card-title" id="how-title">
+          How it works
+        </h2>
+        <a href="/how-i-built-this">Built with Claude Code</a>
+      </div>
+      <div class="steps">
+        <div>
+          <h3>01 · Ingest</h3>
+          <p>
+            A Python pipeline reads SEC EDGAR's indexes and pulls each tracked institution's 13F
+            filings, caching every document.
+          </p>
+        </div>
+        <div>
+          <h3>02 · Diff</h3>
+          <p>
+            Each filing is compared with the previous quarter, with amendments, splits and mergers
+            handled, and CUSIPs mapped to tickers.
+          </p>
+        </div>
+        <div>
+          <h3>03 · Publish</h3>
+          <p>
+            The results are written as JSON, which this site renders. It never queries SEC itself.
+          </p>
+        </div>
+        <div>
+          <h3>04 · Caveats</h3>
+          <p>
+            13F covers long US-listed equities only and arrives up to 45 days after quarter end.
+            <a href="/methodology">Methodology</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>

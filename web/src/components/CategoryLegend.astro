@@ -1,0 +1,19 @@
+---
+import { CATEGORY_LABELS, CATEGORY_ORDER } from "../lib/format";
+
+const dot = {
+  sovereign_wealth: "dot-swf",
+  public_pension: "dot-pension",
+  endowment: "dot-endowment",
+  foundation: "dot-foundation",
+} as const;
+---
+
+<ul class="legend" aria-label="Institution types">
+  {CATEGORY_ORDER.map((c) => (
+    <li>
+      <span class={`dot ${dot[c]}`} aria-hidden="true" />
+      {CATEGORY_LABELS[c]}
+    </li>
+  ))}
+</ul>

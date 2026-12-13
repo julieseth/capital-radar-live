@@ -1,0 +1,88 @@
+---
+import PeriodPicker from "../components/PeriodPicker.astro";
+import SectorFlows from "../components/SectorFlows.astro";
+import Base from "../layouts/Base.astro";
+import { store } from "../lib/data";
+import { quarterLabel, usd, usdExact } from "../lib/format";
+
+const meta = await store.meta();
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const overviews = await Promise.all(meta.quarters.map((x) => store.overview(x)));
+const current = overviews.find((o) => o.quarter === q)!;
+const sectors = [
+  ...new Set(overviews.flatMap((o) => o.net_flow_by_sector.map((s) => s.sector))),
+].sort();
+const flow = (quarter: string, sector: string) =>
+  overviews.find((o) => o.quarter === quarter)?.net_flow_by_sector.find((s) => s.sector === sector)
+    ?.net_flow_usd ?? 0;
+const totalFor = (sector: string) => meta.quarters.reduce((sum, x) => sum + flow(x, sector), 0);
+const ordered = sectors.sort((a, b) => totalFor(b) - totalFor(a));
+const label = quarterLabel(q);
+---
+
+<Base title="Sector Analysis" crumbs={[{ label: "Sector Analysis" }]} active="sectors">
+  <section class="page-head" aria-labelledby="page-title">
+    <div>
+      <h1 class="headline" id="page-title">
+        Sector analysis
+        <span class="dim">Where the money moved in {label}.</span>
+      </h1>
+      <p class="lede">
+        Estimated buying and selling by sector, from SEC SIC codes mapped to sectors close to GICS.
+        Securities without a SIC code are grouped as Other.
+      </p>
+    </div>
+    <PeriodPicker quarters={meta.quarters} current={q} action="/sectors" />
+  </section>
+
+  <SectorFlows
+    flows={current.net_flow_by_sector}
+    limit={0}
+    title={`Net buying by sector, ${label}`}
+  />
+
+  <section class="card" aria-labelledby="history-title">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title" id="history-title">
+          Net flow by quarter
+        </h2>
+        <p class="card-sub">Estimated net buying (+) or selling (−), all tracked institutions</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Estimated net flow by sector and quarter</caption>
+        <thead>
+          <tr>
+            <th scope="col">Sector</th>
+            {meta.quarters.map((x) => (
+              <th scope="col" class="r">
+                {quarterLabel(x)}
+              </th>
+            ))}
+            <th scope="col" class="r">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {ordered.map((s) => (
+            <tr>
+              <th scope="row">{s}</th>
+              {meta.quarters.map((x) => {
+                const v = flow(x, s);
+                return (
+                  <td class={`num r ${v >= 0 ? "up" : "down"}`} title={usdExact(v)}>
+                    {usd(v, true)}
+                  </td>
+                );
+              })}
+              <td class={`num r ${totalFor(s) >= 0 ? "up" : "down"}`}>{usd(totalFor(s), true)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,9 @@
+{
+  "_comment": "The data the website image is built with: a GitHub release asset made by 'capital-radar snapshot'. The deploy workflow refuses an asset whose SHA-256 differs.",
+  "release": "data-2026-12-13",
+  "asset": "exports.tar.gz",
+  "sha256": "9ca2941907ec89b4b0d8064022a3be7ffec5a3bcfd5a9f4d5083633a3b1e2b27",
+  "bytes": 19454206,
+  "files": 22891,
+  "generated_at": "2026-12-13T17:05:37+00:00"
+}

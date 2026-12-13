@@ -1,0 +1,80 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="How I Built This"
+  description="How Capital Radar Live was built with Claude Code: a written spec, phased delivery, tests for every 13F rule, and keyless deploys to Google Cloud."
+  crumbs={[{ label: "How I Built This" }]}
+  active="built"
+>
+  <section aria-labelledby="page-title">
+    <h1 class="headline" id="page-title">
+      How I built this
+      <span class="dim">A spec, seven phases, and Claude Code.</span>
+    </h1>
+  </section>
+
+  <article class="card prose">
+    <h2>The approach</h2>
+    <p>
+      I wrote a build specification first: goals, data sources, the 13F rules that change the
+      numbers, a design, and seven phases that each ship on their own. Claude Code, Anthropic's
+      agentic coding tool, built the project from that spec one phase at a time. For each phase it
+      proposed a plan, waited for my approval, did the work on its own branch, and stopped for
+      review when CI passed. Anything that creates cloud resources or costs money waits for my
+      explicit approval.
+    </p>
+
+    <h2>Architecture</h2>
+    <ul>
+      <li>
+        <strong>Pipeline</strong> (Python, typed and strict): reads SEC EDGAR, stores filings and
+        holdings in SQLite, computes quarter-over-quarter changes, maps CUSIPs to tickers through
+        OpenFIGI, and exports static JSON.
+      </li>
+      <li>
+        <strong>Website</strong> (Astro, TypeScript): renders each page on request from the exported
+        JSON, with a size-capped in-memory cache. It never contacts SEC. Charts are plain SVG with
+        text alternatives.
+      </li>
+      <li>
+        <strong>Cloud</strong>: Google Cloud Run, which scales to zero, with every resource defined
+        in Terraform. GitHub Actions deploys through Workload Identity Federation, so no service
+        account keys exist anywhere. Separate least-privilege service accounts run and deploy the
+        site.
+      </li>
+    </ul>
+
+    <h2>Correctness first</h2>
+    <p>
+      13F data is easy to get subtly wrong, so each rule has a fixture-based unit test: amendments,
+      option rows, stock splits, CUSIP normalization, namespace-free XML parsing and more. A
+      golden-file test pins the JSON exports, and the website's tests check that pages show the same
+      numbers as the JSON. Checking real filings turned up problems a spec cannot predict, and each
+      became a rule with a test:
+    </p>
+    <ul>
+      <li>
+        CUSIPs of non-US issuers are really CINS numbers, which OpenFIGI only matches when asked as
+        such; nearly a thousand securities, including Medtronic and Accenture, had no ticker until
+        that was fixed.
+      </li>
+      <li>
+        Some filings report holdings on the cover page but carry an empty information table; the
+        site says so instead of showing zero positions.
+      </li>
+      <li>
+        Stock splits, CUSIP changes, acquisitions and spin-offs look like trades in a naive diff;
+        they are detected and left out of buying and selling.
+      </li>
+    </ul>
+
+    <h2>Built with Claude Code</h2>
+    <p>
+      Claude Code wrote the code, tests, Terraform and workflows, and this site's pages. I wrote the
+      spec, approved each plan, reviewed each pull request, and ran the one-time cloud setup myself.
+      The code is public on <a href="https://github.com/julieseth/capital-radar-live">GitHub</a>.
+    </p>
+  </article>
+</Base>

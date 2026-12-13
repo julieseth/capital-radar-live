@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS institutions (
@@ -125,14 +125,16 @@ def connect(path: Path | str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     if path != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
     conn.executescript(SCHEMA)
-    _migrate(conn)
+    _migrate(conn, version)
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     return conn
 
 
-def _migrate(conn: sqlite3.Connection) -> None:
-    """Add columns introduced after a database was created (version 1 -> 2)."""
+def _migrate(conn: sqlite3.Connection, version: int) -> None:
+    """Bring a database created by an older release up to SCHEMA_VERSION."""
+    # 1 -> 2: columns added after the first release.
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(changes)")}
     for name in ("prev_cusip", "corp_action"):
         if name not in columns:
@@ -140,6 +142,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
     columns = {r["name"] for r in conn.execute("PRAGMA table_info(securities)")}
     if "form10_date" not in columns:
         conn.execute("ALTER TABLE securities ADD COLUMN form10_date TEXT")
+    # 2 -> 3: CINS numbers (CUSIPs of non-US issuers, which start with a letter)
+    # were sent to OpenFIGI as ID_CUSIP and found nothing. Queue them again.
+    if version < 3:
+        conn.execute(
+            "UPDATE securities SET figi_checked = NULL, sector_checked = NULL "
+            "WHERE ticker IS NULL AND substr(cusip, 1, 1) BETWEEN 'A' AND 'Z'"
+        )
     conn.commit()
 
 

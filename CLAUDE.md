@@ -22,6 +22,17 @@ uv run pytest tests/test_smoke.py::test_package_imports   # one test
 uv run pytest --update-golden             # regenerate tests/golden after an intended export change
 uv run capital-radar resolve [--write]    # watchlist names -> CIKs (review table; never guesses)
 uv run capital-radar run --quarters 5     # fetch, diff, map tickers/sectors, export to DATA_DIR
+uv run capital-radar snapshot --out X     # checked, reproducible exports.tar.gz for the website
+```
+
+Website commands run from `web/` (Node 22.23+; Node 24 in CI and the image):
+
+```bash
+npm ci
+npm run build && DATA_DIR=../pipeline/data/exports npm start   # http://localhost:4321
+npm run check                             # astro check (strict TypeScript)
+npm run format:check                      # prettier (it can drop spaces in <caption> text: keep captions as one {`...`} expression)
+npm test                                  # vitest; page tests start dist/ on pipeline/tests/golden, so build first
 ```
 
 `pipeline/watchlist.json` holds the 55 owner-confirmed institutions. Never add a CIK that `resolve` or the EDGAR index didn't produce, and get the owner's confirmation for any change to the list.
@@ -33,7 +44,7 @@ terraform -chdir=infra fmt -recursive
 terraform -chdir=infra init -backend=false && terraform -chdir=infra validate
 ```
 
-CI (`.github/workflows/ci.yml`) runs the jobs `python`, `terraform` (fmt, validate, shellcheck) and `gitleaks` on every PR. `terraform.yml` runs `plan` on PRs touching `infra/` and `apply` on `main` (in the `production` environment, limited to `main`, where every apply waits for `julieseth`'s approval), and authenticates through WIF with the repo variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_TF_SA` and `TF_STATE_BUCKET`. Bootstrap resources (project, budget, state bucket, WIF, `terraform-deployer` SA) come from `infra/bootstrap/bootstrap.sh`, which the user runs by hand in Cloud Shell. Never run it from here. Actions are pinned to commit SHAs.
+CI (`.github/workflows/ci.yml`) runs the jobs `python`, `web` (audit, format, check, build, tests, Lighthouse accessibility ≥ 90, container build and run), `terraform` (fmt, validate, shellcheck) and `gitleaks` on every PR. `deploy-web.yml` builds and deploys the website on merges to `main` that touch `web/`, as `web-deployer` (repo variable `GCP_WEB_DEPLOY_SA`). `terraform.yml` runs `plan` on PRs touching `infra/` and `apply` on `main` (in the `production` environment, limited to `main`, where every apply waits for `julieseth`'s approval), and authenticates through WIF with the repo variables `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_TF_SA` and `TF_STATE_BUCKET`. Bootstrap resources (project, budget, state bucket, WIF, `terraform-deployer` SA) come from `infra/bootstrap/bootstrap.sh`, which the user runs by hand in Cloud Shell. Never run it from here. Actions are pinned to commit SHAs.
 
 Unresolved spec questions use the defaults in the spec's "Open questions for review": Cloud Run hosting, repo `capital-radar-live` public from Phase 0, checks every 2 h in filing season, $5/month Claude cap, a fast low-cost model, and keeping every institution that files its own 13F.
 
@@ -56,7 +67,7 @@ Unresolved spec questions use the defaults in the spec's "Open questions for rev
 ## Planned architecture
 
 - `pipeline/`: typed Python package with CLI commands `resolve`, `fetch`, `diff`, `export`, `run --quarters N`. It ingests EDGAR into SQLite and exports static JSON (one folder per quarter: `overview.json`, `top_adds.json`, `top_exits.json`, `institutions/{cik}.json`, `stocks/{ticker}.json`, `filings_feed.json`, `summaries.json`, `meta.json`). Tracked institutions are listed in `watchlist.json`. Claude prompts go in `pipeline/prompts/`.
-- `web/`: static site that reads only the exported JSON and never queries SEC. The framework (Next.js static export or Astro) gets chosen in Phase 2. It is served from Cloud Run.
+- `web/`: Astro (Node adapter) site that renders each page on request from the exported JSON in `DATA_DIR`, through a size-capped LRU cache; it never queries SEC. Served from Cloud Run; the image bakes in the data release pinned in `web/snapshot.json` until Phase 3 mounts the bucket.
 - `infra/`: Terraform for every GCP resource. The planned resources are Cloud Run (web), a Cloud Run Job (pipeline), Cloud Scheduler, Cloud Storage (JSON + SQLite), Secret Manager and Artifact Registry.
 - GitHub Actions deploys through Workload Identity Federation (no JSON key files), with separate least-privilege service accounts for the web service and the pipeline job.
 - Schedule: daily at 06:00 America/New_York (EDGAR daily index), plus every 2 h on weekdays during filing season, the 3 weeks before Feb 14, May 15, Aug 14 and Nov 14 (latest-filings feed). The job must be idempotent and exit fast when there's nothing new. A failed run keeps the last good data and raises an alert.

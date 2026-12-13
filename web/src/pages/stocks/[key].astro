@@ -1,0 +1,216 @@
+---
+import NotFound from "../../components/NotFound.astro";
+import PeriodPicker from "../../components/PeriodPicker.astro";
+import StatusTag from "../../components/StatusTag.astro";
+import Base from "../../layouts/Base.astro";
+import { store } from "../../lib/data";
+import {
+  CATEGORY_LABELS,
+  count,
+  pct,
+  previousQuarter,
+  quarterEnd,
+  quarterLabel,
+  shares,
+  tagFor,
+  usd,
+  usdExact,
+  withQuarter,
+} from "../../lib/format";
+import { splitRatio } from "../../lib/tables";
+
+const meta = await store.meta();
+const key = Astro.params["key"] ?? "";
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const stock = await store.stock(q, key);
+// Other quarters that have this stock, for the period picker and the not-found note.
+const available: string[] = [];
+for (const other of meta.quarters) {
+  if (other === q ? stock : await store.stock(other, key)) available.push(other);
+}
+if (!stock && available.length === 0) Astro.response.status = 404;
+
+const label = quarterLabel(q);
+const prevQ = previousQuarter(q);
+const title = stock ? (stock.ticker ?? stock.cusip) : key;
+const dot = {
+  sovereign_wealth: "dot-swf",
+  public_pension: "dot-pension",
+  endowment: "dot-endowment",
+  foundation: "dot-foundation",
+} as const;
+---
+
+<Base
+  title={stock ? `${title} · ${stock.name}` : title}
+  description={
+    stock
+      ? `Which sovereign wealth funds, pensions, endowments and foundations bought or sold ${stock.name} (${title}) in ${label}.`
+      : undefined
+  }
+  crumbs={[{ label: "Stocks", href: "/stocks" }, { label: title }]}
+  active="stocks"
+>
+  {!stock ? (
+    available.length ? (
+      <p class="notice">
+        <strong>
+          No tracked institution held {key} in {label}.
+        </strong>{" "}
+        It appears in{" "}
+        {available.map((other, i) => (
+          <>
+            {i > 0 && ", "}
+            <a href={withQuarter(`/stocks/${key}`, other, meta.latest_quarter)}>
+              {quarterLabel(other)}
+            </a>
+          </>
+        ))}
+        .
+      </p>
+    ) : (
+      <NotFound what={`No stock with the key ${key} in the data.`} />
+    )
+  ) : (
+    <>
+      <section class="page-head" aria-labelledby="page-title">
+        <div>
+          <div class="pills">
+            <span class="pill">{stock.sector}</span>
+            <span class="pill mono">CUSIP {stock.cusip}</span>
+          </div>
+          <h1 class="headline" id="page-title">
+            {title}
+            <span class="dim">{stock.name}</span>
+          </h1>
+        </div>
+        <PeriodPicker quarters={available} current={q} action={`/stocks/${stock.key}`} />
+      </section>
+
+      <section class="stats" aria-label={`Totals for ${title} in ${label}`}>
+        <div class="card stat">
+          <span class="stat-label">Tracked holders</span>
+          <span class="stat-value">{stock.totals.holders}</span>
+          <span class="stat-note">At {quarterEnd(q)}</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-label">Buyers</span>
+          <span class="stat-value up">{stock.totals.buyers}</span>
+          <span class="stat-note">New or increased</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-label">Sellers</span>
+          <span class="stat-value down">{stock.totals.sellers}</span>
+          <span class="stat-note">Decreased or exited</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-label">Est. net flow</span>
+          <span
+            class={`stat-value ${stock.totals.net_flow_usd >= 0 ? "up" : "down"}`}
+            title={usdExact(stock.totals.net_flow_usd)}
+          >
+            {usd(stock.totals.net_flow_usd, true)}
+          </span>
+          <span class="stat-note">Value held {usd(stock.totals.total_value_usd)}</span>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="holders-title">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="holders-title">
+              Tracked holders
+            </h2>
+            <p class="card-sub">
+              Changes from {quarterLabel(prevQ)} to {label}, largest holdings first
+            </p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">{`Institutions holding or trading ${title} in ${label}`}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Institution</th>
+                <th scope="col" class="r">
+                  {quarterEnd(prevQ)}
+                </th>
+                <th scope="col" class="r">
+                  {quarterEnd(q)}
+                </th>
+                <th scope="col" class="r">
+                  Change
+                </th>
+                <th scope="col" class="r">
+                  Est. flow
+                </th>
+                <th scope="col" class="r">
+                  Value
+                </th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stock.holders.map((h) => {
+                const tag = tagFor(h);
+                const change =
+                  tag === "split"
+                    ? (splitRatio(h.prev_shares, h.curr_shares) ?? "split")
+                    : h.status === "new"
+                      ? "new"
+                      : h.status === "exited"
+                        ? "exit"
+                        : pct(h.pct_change);
+                const flow = h.est_flow_usd ?? 0;
+                const tone =
+                  tag === "split" || tag === "action"
+                    ? "muted"
+                    : flow > 0
+                      ? "up"
+                      : flow < 0
+                        ? "down"
+                        : "muted";
+                return (
+                  <tr>
+                    <td>
+                      <span class="sec">
+                        <span
+                          class={`dot ${dot[h.category]}`}
+                          style="width:8px;height:8px;border-radius:50%;flex:none"
+                          aria-hidden="true"
+                        />
+                        <span class="sec-text">
+                          <a href={withQuarter(`/institutions/${h.cik}`, q, meta.latest_quarter)}>
+                            {h.institution}
+                          </a>
+                          <span>{CATEGORY_LABELS[h.category]}</span>
+                        </span>
+                      </span>
+                    </td>
+                    <td class="num r" title={`${count(h.prev_shares)} shares`}>
+                      {shares(h.prev_shares)}
+                    </td>
+                    <td class="num r" title={`${count(h.curr_shares)} shares`}>
+                      {shares(h.curr_shares)}
+                    </td>
+                    <td class={`num r ${tone}`}>{change}</td>
+                    <td class={`num r ${tone}`}>
+                      {tag === "split" || tag === "action" ? "$0" : usd(h.est_flow_usd, true)}
+                    </td>
+                    <td class="num r">{usd(h.curr_value_usd)}</td>
+                    <td>
+                      <StatusTag tag={tag} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p class="table-foot">
+          Est. flow = share change × {quarterEnd(q)} price implied by each filing (value ÷ shares).
+        </p>
+      </section>
+    </>
+  )}
+</Base>

@@ -1,0 +1,166 @@
+---
+import PeriodPicker from "../../components/PeriodPicker.astro";
+import SecurityCell from "../../components/SecurityCell.astro";
+import Base from "../../layouts/Base.astro";
+import { store } from "../../lib/data";
+import { count, quarterLabel, usd, withQuarter } from "../../lib/format";
+import { paginate } from "../../lib/tables";
+import type { StocksIndex } from "../../lib/types";
+
+type Row = StocksIndex["stocks"][number];
+const SORTS = {
+  value: { label: "Value held", by: (r: Row) => r.total_value_usd },
+  holders: { label: "Holders", by: (r: Row) => r.holders },
+  buyers: { label: "Buyers", by: (r: Row) => r.buyers },
+  sellers: { label: "Sellers", by: (r: Row) => r.sellers },
+  net: { label: "Net buying", by: (r: Row) => r.net_flow_usd },
+  outflow: { label: "Net selling", by: (r: Row) => -r.net_flow_usd },
+} as const;
+type Sort = keyof typeof SORTS;
+
+const meta = await store.meta();
+const q = await store.quarter(Astro.url.searchParams.get("q"));
+const index = await store.stocksIndex(q);
+const sortParam = Astro.url.searchParams.get("sort") ?? "value";
+const sort: Sort = sortParam in SORTS ? (sortParam as Sort) : "value";
+const sectors = [...new Set(index.stocks.map((s) => s.sector))].sort();
+const sectorParam = Astro.url.searchParams.get("sector");
+const sector = sectorParam && sectors.includes(sectorParam) ? sectorParam : null;
+const by = SORTS[sort].by;
+const rows = index.stocks
+  .filter((s) => !sector || s.sector === sector)
+  .sort((a, b) => by(b) - by(a) || a.key.localeCompare(b.key));
+const page = paginate(rows, Astro.url.searchParams.get("page"), 50);
+const label = quarterLabel(q);
+const href = (s: Sort, p = 1) => {
+  const params = new URLSearchParams();
+  if (q !== meta.latest_quarter) params.set("q", q);
+  if (s !== "value") params.set("sort", s);
+  if (sector) params.set("sector", sector);
+  if (p > 1) params.set("page", String(p));
+  const text = params.toString();
+  return text ? `/stocks?${text}` : "/stocks";
+};
+const caption = `Stocks in ${label}${sector ? `, ${sector}` : ""}, sorted by ${SORTS[sort].label.toLowerCase()}, rows ${page.from} to ${page.to} of ${page.total}`;
+const extra: Record<string, string> = sort !== "value" ? { sort } : {};
+if (sector) extra["sector"] = sector;
+---
+
+<Base title="Stocks" crumbs={[{ label: "Stocks" }]} active="stocks">
+  <section class="page-head" aria-labelledby="page-title">
+    <div>
+      <h1 class="headline" id="page-title">
+        Stocks
+        <span class="dim">
+          {count(index.stocks.length)} held or traded in {label}.
+        </span>
+      </h1>
+      <p class="lede">
+        Every stock that a tracked institution held at the start or end of the quarter. Securities
+        without a US ticker are listed by CUSIP.
+      </p>
+    </div>
+    <PeriodPicker quarters={meta.quarters} current={q} action="/stocks" extra={extra} />
+  </section>
+
+  <section class="card" aria-labelledby="list-title">
+    <div class="card-head">
+      <h2 class="card-title" id="list-title">
+        Sorted by {SORTS[sort].label.toLowerCase()}
+      </h2>
+      <nav aria-label="Sort stocks">
+        <ul class="tabs">
+          {(Object.keys(SORTS) as Sort[]).map((s) => (
+            <li>
+              <a href={href(s)} aria-current={s === sort ? "page" : undefined}>
+                {SORTS[s].label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+    <form method="get" action="/stocks" class="period-form" style="margin-bottom:12px">
+      <label for="sector">Sector</label>
+      <div class="row">
+        {q !== meta.latest_quarter && <input type="hidden" name="q" value={q} />}
+        {sort !== "value" && <input type="hidden" name="sort" value={sort} />}
+        <select id="sector" name="sector">
+          <option value="" selected={!sector}>
+            All sectors
+          </option>
+          {sectors.map((s) => (
+            <option value={s} selected={s === sector}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <button class="button" type="submit">
+          Filter
+        </button>
+      </div>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Stock</th>
+            <th scope="col" class="hide-sm">
+              Sector
+            </th>
+            <th scope="col" class="r">
+              Holders
+            </th>
+            <th scope="col" class="r">
+              Buyers
+            </th>
+            <th scope="col" class="r">
+              Sellers
+            </th>
+            <th scope="col" class="r">
+              Net flow
+            </th>
+            <th scope="col" class="r">
+              Value held
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {page.rows.map((s) => (
+            <tr>
+              <td>
+                <SecurityCell
+                  ticker={s.ticker}
+                  cusip={s.cusip}
+                  name={s.name}
+                  href={withQuarter(`/stocks/${s.key}`, q, meta.latest_quarter)}
+                />
+              </td>
+              <td class="hide-sm muted">{s.sector}</td>
+              <td class="num r">{s.holders}</td>
+              <td class="num r">{s.buyers}</td>
+              <td class="num r">{s.sellers}</td>
+              <td class={`num r ${s.net_flow_usd >= 0 ? "up" : "down"}`}>
+                {usd(s.net_flow_usd, true)}
+              </td>
+              <td class="num r">{usd(s.total_value_usd)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-foot">
+      <span>Buyers and sellers exclude split adjustments and likely mergers.</span>
+      {page.pages > 1 && (
+        <nav class="pager" aria-label="Pages">
+          {page.page > 1 && <a href={href(sort, page.page - 1)}>Previous</a>}
+          <span class="num">
+            {count(page.from)}–{count(page.to)} of {count(page.total)}
+          </span>
+          {page.page < page.pages && <a href={href(sort, page.page + 1)}>Next</a>}
+        </nav>
+      )}
+    </div>
+  </section>
+</Base>

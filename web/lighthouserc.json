@@ -1,0 +1,36 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "node dist/server/entry.mjs",
+      "startServerReadyPattern": "Server listening",
+      "url": [
+        "http://127.0.0.1:4321/",
+        "http://127.0.0.1:4321/institutions",
+        "http://127.0.0.1:4321/institutions/900010",
+        "http://127.0.0.1:4321/institutions/900040?q=2026-Q2",
+        "http://127.0.0.1:4321/stocks",
+        "http://127.0.0.1:4321/stocks/AAA?q=2026-Q2",
+        "http://127.0.0.1:4321/filings",
+        "http://127.0.0.1:4321/sectors",
+        "http://127.0.0.1:4321/methodology",
+        "http://127.0.0.1:4321/how-i-built-this"
+      ],
+      "numberOfRuns": 1,
+      "settings": {
+        "onlyCategories": ["accessibility", "performance", "best-practices"],
+        "chromeFlags": "--no-sandbox --headless=new"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:accessibility": ["error", { "minScore": 0.9 }],
+        "categories:performance": ["warn", { "minScore": 0.8 }],
+        "categories:best-practices": ["warn", { "minScore": 0.9 }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "lighthouse-reports"
+    }
+  }
+}

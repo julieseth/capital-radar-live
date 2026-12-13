@@ -3,5 +3,6 @@ provider "google" {
   region  = var.region
 }
 
-# No resources yet. Phase 2 adds Artifact Registry and the Cloud Run web service;
-# Phase 3 adds the pipeline job, scheduler, data bucket, secrets and alerting.
+# Phase 2: web.tf (Artifact Registry, the Cloud Run website, its service
+# accounts and domain mappings). Phase 3 adds the pipeline job, scheduler, data
+# bucket, secrets and alerting.

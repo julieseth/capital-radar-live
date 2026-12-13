@@ -26,8 +26,18 @@ Optional settings: `REGION` (default `us-east1`), `GITHUB_REPO` and `GITHUB_REPO
 ## Access rules
 
 - The WIF provider accepts tokens only from the repository's numeric ID, and only for pushes to `main` or for pull requests. GitHub issues no OIDC tokens to pull requests from forks.
-- `terraform-deployer` has only `roles/storage.objectAdmin` on the state bucket. Later phases grant it more roles as Terraform takes on resources.
+- `terraform-deployer` has `roles/storage.objectAdmin` on the state bucket. `phase2.sh` adds the four project roles listed above; later phases add more as Terraform takes on resources.
 - No service account key files are created.
+
+## Phase 2 additions
+
+`phase2.sh` turns on the Cloud Run and Artifact Registry APIs and gives `terraform-deployer` the roles Terraform needs for the website (`run.admin`, `artifactregistry.admin`, `iam.serviceAccountAdmin`, `iam.serviceAccountUser`). Run it once in Cloud Shell:
+
+```bash
+PROJECT_ID=capital-radar-live-<suffix> bash phase2.sh
+```
+
+It then prints the two manual steps for the domain: verify `capitalradarlive.com` in Search Console (a TXT record at the registrar), and add `terraform-deployer` as a verified owner, which Cloud Run domain mapping requires.
 
 ## Check
 

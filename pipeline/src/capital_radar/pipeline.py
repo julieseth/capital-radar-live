@@ -335,8 +335,31 @@ def map_tickers(conn: sqlite3.Connection, figi: FigiClient) -> int:
     return len(pending)
 
 
+def refresh_sectors(conn: sqlite3.Connection) -> int:
+    """Re-derive sectors from stored SIC codes, so edits to sic_sectors.json apply
+    to securities checked earlier without another SEC request. Returns rows changed."""
+    ranges = load_ranges()
+    changed = 0
+    with conn:
+        for row in list(
+            conn.execute(
+                "SELECT cusip, sic, sector FROM securities WHERE sector_checked IS NOT NULL"
+            )
+        ):
+            sector = sector_for_sic(row["sic"], ranges)
+            if sector != row["sector"]:
+                conn.execute(
+                    "UPDATE securities SET sector = ? WHERE cusip = ?", (sector, row["cusip"])
+                )
+                changed += 1
+    return changed
+
+
 def map_sectors(conn: sqlite3.Connection, client: SecClient) -> int:
     """Sector for every ticker not yet checked, from the issuer's SEC SIC code."""
+    refreshed = refresh_sectors(conn)
+    if refreshed:
+        log.info("re-derived %d sectors from stored SIC codes", refreshed)
     pending = list(
         conn.execute(
             "SELECT cusip, ticker FROM securities "

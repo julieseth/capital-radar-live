@@ -13,6 +13,7 @@ Run from `pipeline/` with `uv run capital-radar <command>`. Add `-v` to log ever
 | `diff [--quarters N]` | Rebuilds holdings (applying amendments) and quarter-over-quarter changes. |
 | `export [--quarters N]` | Writes the JSON exports. |
 | `run [--quarters N]` | `fetch`, `diff`, CUSIP→ticker and sector mapping, then `export`. |
+| `snapshot [--out FILE]` | Packages the exports as a reproducible `exports.tar.gz` for the website and prints its SHA-256. Refuses anything but export JSON files, and any file containing an email address, the `SEC_USER_AGENT` value or a secret setting's name. |
 
 `--quarters 5` shows the last five quarters whose 45-day filing deadline has passed, and also fetches one baseline quarter before them so the oldest shown quarter has changes. Periods before Q4 2022 are refused, because those filings report values in thousands of dollars.
 
@@ -23,6 +24,7 @@ capital_radar.sqlite          institutions, filings, filing_rows, holdings, chan
 cache/sec/...                 every SEC response; filing documents kept forever, indexes and submissions for 12 h
 exports/meta.json
 exports/{YYYY-Qn}/            overview, top_adds, top_exits, filings_feed, summaries,
+                              institutions_index, stocks_index (list pages and search),
                               institutions/{cik}.json, stocks/{ticker or CUSIP}.json
 ```
 
@@ -46,5 +48,8 @@ exports/{YYYY-Qn}/            overview, top_adds, top_exits, filings_feed, summa
 | Likely acquisition: ≥75% of a stock's prior holders (at least 4) exit it; not counted as selling | `diff.py` |
 | Likely spin-off: a brand-new security opened by ≥4 institutions whose issuer filed a Form 10 / 20-F registration in the prior 12 months; not counted as buying | `diff.py`, `sectors.py` |
 | Tickers come only from US listings; a delisted stock keeps no ticker and is keyed by CUSIP | `figi.py` |
+| CUSIPs that start with a letter are CINS numbers (non-US issuers) and are looked up as `ID_CINS` | `figi.py` |
+| Sector from the issuer's SIC code; health insurers (SIC 6324) are Health Care, as in GICS | `sic_sectors.json`, `sectors.py` |
+| A filing whose cover page reports holdings but whose table holds only a placeholder is flagged `table_missing`, not treated as withheld | `export.py` |
 
 Each rule has a fixture-based test in `tests/`. `tests/test_export.py` is a golden-file test; after an intended format change, run `uv run pytest --update-golden` and review the diff.

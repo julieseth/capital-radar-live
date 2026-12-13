@@ -4,7 +4,8 @@ Layout under the export directory:
 
     meta.json
     {YYYY-Qn}/overview.json, top_adds.json, top_exits.json, filings_feed.json,
-              summaries.json, institutions/{cik}.json, stocks/{key}.json
+              summaries.json, institutions/{cik}.json, stocks/{key}.json,
+              institutions_index.json, stocks_index.json (list pages and search)
 
 Output is deterministic: keys are sorted and rows have a stable order, so a
 rerun on the same data writes identical files (apart from meta.json's
@@ -85,7 +86,7 @@ def _institutions(conn: sqlite3.Connection) -> dict[int, sqlite3.Row]:
     return {r["cik"]: r for r in conn.execute("SELECT * FROM institutions ORDER BY cik")}
 
 
-def _filing_json(f: sqlite3.Row, inst: sqlite3.Row | None) -> JSON:
+def _filing_json(f: sqlite3.Row, inst: sqlite3.Row | None, rows_value_usd: int) -> JSON:
     period = date.fromisoformat(f["period"])
     return {
         "accession": f["accession"],
@@ -99,7 +100,23 @@ def _filing_json(f: sqlite3.Row, inst: sqlite3.Row | None) -> JSON:
         "amendment_type": f["amendment_type"],
         "report_type": f["report_type"],
         "url": folder_url(f["cik"], f["accession"]) + "/",
+        # Cover-page totals as filed, next to what the information table held.
+        "table_entry_total": f["table_entry_total"],
+        "table_value_total": f["table_value_total"],
+        "row_count": f["row_count"],
+        "rows_value_usd": rows_value_usd,
+        "table_missing": _table_missing(f, rows_value_usd),
     }
+
+
+def _table_missing(f: sqlite3.Row, rows_value_usd: int) -> bool:
+    """The cover page reports holdings worth something, but the information table
+    holds nothing of value (only a placeholder row, or no rows at all).
+
+    This is not confidential treatment of the whole table, whose cover page
+    totals are zero as well. Filers usually correct it with an amendment.
+    """
+    return bool((f["table_value_total"] or 0) > 0 and rows_value_usd == 0)
 
 
 def _week_start(day: str) -> str:
@@ -113,6 +130,15 @@ class Exporter:
         self.quarters = quarters
         self.institutions = _institutions(conn)
         self.securities = load_securities(conn)
+        self.rows_value = {
+            r[0]: r[1] or 0
+            for r in conn.execute(
+                "SELECT accession, SUM(value_usd) FROM filing_rows GROUP BY accession"
+            )
+        }
+
+    def _filing_json(self, f: sqlite3.Row, inst: sqlite3.Row | None) -> JSON:
+        return _filing_json(f, inst, self.rows_value.get(f["accession"], 0))
 
     def _rows(self, table: str, period: str, cik: int | None) -> list[sqlite3.Row]:
         sql = f"SELECT * FROM {table} WHERE period = ?"
@@ -264,12 +290,13 @@ class Exporter:
         stock_changes = [c for c in changes if _is_stock(c)]
         status_counts = Counter(c["status"] for c in stock_changes if not _excluded(c))
         filings = [
-            _filing_json(f, inst)
+            self._filing_json(f, inst)
             for f in self.conn.execute(
                 "SELECT * FROM filings WHERE cik = ? ORDER BY filed_date DESC, accession DESC",
                 (cik,),
             )
         ]
+        disclosed = sum(h["value_usd"] for h in holdings) > 0
         return {
             "cik": cik,
             "label": inst["label"],
@@ -277,8 +304,12 @@ class Exporter:
             "edgar_name": inst["edgar_name"],
             "quarter": quarter.label,
             "filed": any(f["period"] == period for f in filings),
-            # Filed, but the holdings are withheld (confidential treatment).
-            "disclosed": sum(h["value_usd"] for h in holdings) > 0,
+            # Filed, but no holdings: withheld (confidential treatment) or missing.
+            "disclosed": disclosed,
+            # Missing, not withheld: the cover page reports holdings that the
+            # information table does not contain. See _table_missing.
+            "table_missing": not disclosed
+            and any(f["table_missing"] for f in filings if f["period"] == period),
             "compared": bool(changes),
             "headline": {
                 "positions": sum(1 for h in holdings if _is_stock(h)),
@@ -421,7 +452,7 @@ class Exporter:
                 {
                     "quarter": q.label,
                     "filings": [
-                        _filing_json(f, self.institutions.get(f["cik"]))
+                        self._filing_json(f, self.institutions.get(f["cik"]))
                         for f in self._filings(q.period.isoformat())
                     ],
                 },
@@ -430,10 +461,14 @@ class Exporter:
             ciks = sorted(
                 {f["cik"] for f in self._filings(q.period.isoformat())} & set(self.institutions)
             )
-            for cik in ciks:
-                put(f"{base}/institutions/{cik}.json", self.institution(cik, q))
-            for key, page in sorted(self.stocks(q).items()):
+            institutions = [self.institution(cik, q) for cik in ciks]
+            for page in institutions:
+                put(f"{base}/institutions/{page['cik']}.json", page)
+            put(f"{base}/institutions_index.json", institutions_index(institutions, q))
+            stocks = self.stocks(q)
+            for key, page in sorted(stocks.items()):
                 put(f"{base}/stocks/{key}.json", page)
+            put(f"{base}/stocks_index.json", stocks_index(stocks, q))
 
         put(
             "meta.json",
@@ -459,6 +494,44 @@ class Exporter:
         else:
             staging.rename(out_dir)
         return written
+
+
+def institutions_index(pages: Iterable[JSON], quarter: Quarter) -> JSON:
+    """One row per institution that filed for the quarter: its headline numbers."""
+    rows = []
+    for page in pages:
+        filed = [f for f in page["filings"] if f["quarter"] == quarter.label]
+        rows.append(
+            {
+                "cik": page["cik"],
+                "label": page["label"],
+                "category": page["category"],
+                "disclosed": page["disclosed"],
+                "compared": page["compared"],
+                "table_missing": page["table_missing"],
+                "last_filed_date": max(f["filed_date"] for f in filed) if filed else None,
+                "headline": page["headline"],
+            }
+        )
+    rows.sort(key=lambda r: (-r["headline"]["total_value_usd"], r["cik"]))
+    return {"quarter": quarter.label, "institutions": rows}
+
+
+def stocks_index(pages: Mapping[str, JSON], quarter: Quarter) -> JSON:
+    """Every stock page for the quarter with its totals, for lists and search."""
+    rows = [
+        {
+            "key": page["key"],
+            "ticker": page["ticker"],
+            "cusip": page["cusip"],
+            "name": page["name"],
+            "sector": page["sector"],
+            **page["totals"],
+        }
+        for page in pages.values()
+    ]
+    rows.sort(key=lambda r: (-r["total_value_usd"], r["key"]))
+    return {"quarter": quarter.label, "stocks": rows}
 
 
 # Rows are sqlite3.Row (database) or dicts (exported holders); both index by name.

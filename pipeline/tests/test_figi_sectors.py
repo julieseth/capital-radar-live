@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 
 import httpx
 
-from capital_radar.figi import FigiClient, FigiMatch, pick_listing
+from capital_radar import db
+from capital_radar.figi import FigiClient, FigiMatch, id_type, pick_listing
 from capital_radar.http import RateLimiter
+from capital_radar.pipeline import refresh_sectors
 from capital_radar.sectors import (
     OTHER,
     form10_date,
@@ -73,6 +76,9 @@ def test_sic_ranges() -> None:
     assert sector_for_sic(3674, ranges) == "Information Technology"  # semiconductors
     assert sector_for_sic(7372, ranges) == "Information Technology"  # prepackaged software
     assert sector_for_sic(6022, ranges) == "Financials"  # state commercial banks
+    # Health insurers (Centene's SIC) follow GICS into Health Care, not Financials.
+    assert sector_for_sic(6324, ranges) == "Health Care"
+    assert sector_for_sic(6311, ranges) == "Financials"  # life insurance stays
     assert sector_for_sic(6798, ranges) == "Real Estate"  # REITs
     assert sector_for_sic(1311, ranges) == "Energy"  # crude petroleum and natural gas
     assert sector_for_sic(4911, ranges) == "Utilities"
@@ -103,3 +109,73 @@ def test_form10_date_is_the_latest_registration() -> None:
         form10_date({"filings": {"recent": {"form": ["S-1"], "filingDate": ["2026-05-20"]}}})
         is None
     )
+
+
+def test_refresh_sectors_applies_mapping_changes_without_sec_requests() -> None:
+    conn = db.connect(":memory:")
+    with conn:
+        conn.executemany(
+            "INSERT INTO securities (cusip, ticker, name, sector, sic, figi_checked, "
+            "sector_checked) VALUES (?, ?, ?, ?, ?, 'x', ?)",
+            [
+                # Mapped before health insurers moved to Health Care.
+                ("15135B101", "CNC", "CENTENE CORP", "Financials", 6324, "x"),
+                ("000000AA0", "BNK", "A BANK", "Financials", 6022, "x"),
+                # Not checked yet: map_sectors handles it, refresh leaves it alone.
+                ("000000BB0", "NEW", "NEW CO", None, None, None),
+            ],
+        )
+    assert refresh_sectors(conn) == 1
+    sectors = dict(conn.execute("SELECT ticker, sector FROM securities").fetchall())
+    assert sectors == {"CNC": "Health Care", "BNK": "Financials", "NEW": None}
+    assert refresh_sectors(conn) == 0
+
+
+def test_cins_numbers_are_sent_as_cins() -> None:
+    # Real identifiers: Roivant (Bermuda) and SharkNinja (Cayman Islands) have CINS
+    # numbers, which OpenFIGI does not find as ID_CUSIP.
+    assert id_type("G76279101") == "ID_CINS"
+    assert id_type("G8068L108") == "ID_CINS"
+    assert id_type("037833100") == "ID_CUSIP"
+    assert id_type("15135B101") == "ID_CUSIP"  # a letter later on does not matter
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        out: list[dict[str, object]] = []
+        for job in json.loads(request.content):
+            if job["idType"] == "ID_CINS" and job["idValue"] == "G76279101":
+                out.append({"data": [{"ticker": "ROIV", "exchCode": "US", "name": "ROIVANT"}]})
+            else:
+                out.append({"warning": "No identifier found."})
+        return httpx.Response(200, json=out)
+
+    no_wait = RateLimiter(1e9, clock=lambda: 0.0, sleep=lambda _s: None)
+    client = FigiClient(None, transport=httpx.MockTransport(handler), limiter=no_wait)
+    got: list[FigiMatch] = []
+    client.map_cusips(["G76279101"], got.extend)
+    assert got == [FigiMatch("G76279101", "ROIV", "ROIVANT")]
+
+
+def test_migration_requeues_cins_numbers_without_a_ticker(tmp_path: Path) -> None:
+    path = tmp_path / "old.sqlite"
+    conn = db.connect(path)
+    with conn:
+        conn.executemany(
+            "INSERT INTO securities (cusip, ticker, name, sector, figi_checked, sector_checked) "
+            "VALUES (?, ?, ?, ?, 'x', 'x')",
+            [
+                ("G76279101", None, None, "Other"),  # CINS, missed: queue again
+                ("G0750C108", "AXTA", "AXALTA", "Materials"),  # CINS, mapped: keep
+                ("99999Z101", None, None, "Other"),  # CUSIP, genuinely unmapped: keep
+            ],
+        )
+        conn.execute("PRAGMA user_version = 2")
+    conn.close()
+    conn = db.connect(path)
+    checked = dict(conn.execute("SELECT cusip, figi_checked FROM securities").fetchall())
+    assert checked == {"G76279101": None, "G0750C108": "x", "99999Z101": "x"}
+    # Already at version 3: nothing is queued again.
+    conn.execute("UPDATE securities SET figi_checked = 'y'")
+    conn.commit()
+    conn.close()
+    conn = db.connect(path)
+    assert {r[0] for r in conn.execute("SELECT figi_checked FROM securities")} == {"y"}

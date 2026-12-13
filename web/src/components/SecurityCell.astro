@@ -1,0 +1,22 @@
+---
+import { initials } from "../lib/format";
+
+interface Props {
+  ticker: string | null;
+  cusip: string;
+  name: string;
+  href?: string | undefined;
+}
+const { ticker, cusip, name, href } = Astro.props;
+const label = ticker ?? cusip;
+---
+
+<div class="sec">
+  <span class="sec-badge" aria-hidden="true">
+    {initials(ticker ?? name)}
+  </span>
+  <span class="sec-text">
+    {href ? <a href={href}>{label}</a> : <strong>{label}</strong>}
+    <span title={name}>{name}</span>
+  </span>
+</div>

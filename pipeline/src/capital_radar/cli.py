@@ -1,4 +1,4 @@
-"""Command line: `capital-radar resolve | fetch | diff | export | run`."""
+"""Command line: `capital-radar resolve | fetch | diff | export | run | snapshot`."""
 
 from __future__ import annotations
 
@@ -32,6 +32,8 @@ from capital_radar.quarters import (
     latest_reported_quarter,
 )
 from capital_radar.resolve import collect_filers, format_table, resolve
+from capital_radar.snapshot import SnapshotError
+from capital_radar.snapshot import build as build_snapshot
 
 log = logging.getLogger("capital_radar")
 
@@ -146,6 +148,18 @@ def cmd_run(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_snapshot(settings: Settings, args: argparse.Namespace) -> int:
+    """Package the exports for the website (a GitHub release asset)."""
+    try:
+        snap = build_snapshot(settings.export_dir, args.out, settings.sec_user_agent)
+    except SnapshotError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"wrote {snap.path} ({snap.files} files, {snap.size:,} bytes)")
+    print(f"sha256 {snap.sha256}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="capital-radar", description=__doc__)
     parser.add_argument("-v", "--verbose", action="store_true", help="log every filing")
@@ -175,6 +189,10 @@ def build_parser() -> argparse.ArgumentParser:
             "--quarters", type=int, default=None, help="quarters to show (default QUARTERS)"
         )
         p.set_defaults(func=func)
+
+    p = sub.add_parser("snapshot", help="package the JSON exports for the website, checked")
+    p.add_argument("--out", type=Path, default=Path("exports.tar.gz"), help="tarball to write")
+    p.set_defaults(func=cmd_snapshot)
     return parser
 
 

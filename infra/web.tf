@@ -1,5 +1,6 @@
 # Phase 2: the website on Cloud Run, its image repository, and the service
-# accounts that run and deploy it.
+# accounts that run and deploy it. (The domain mappings are made by hand; see
+# the note at the end of this file.)
 #
 # Terraform owns the service's configuration; the deploy workflow
 # (.github/workflows/deploy-web.yml) owns which image runs. The first apply
@@ -136,20 +137,7 @@ resource "google_service_account_iam_member" "web_deployer_wif" {
   member             = "principalSet://iam.googleapis.com/${local.wif_pool}/attribute.ref/refs/heads/main"
 }
 
-# capitalradarlive.com and www both point at the service, with Google-managed
-# HTTPS certificates. The app redirects www to the main domain. Creating these
-# requires the domain to be verified in Search Console, with terraform-deployer
-# added as an owner.
-resource "google_cloud_run_domain_mapping" "web" {
-  for_each = var.map_domain ? toset([var.domain, "www.${var.domain}"]) : toset([])
-
-  name     = each.value
-  location = var.region
-
-  metadata {
-    namespace = var.project_id
-  }
-  spec {
-    route_name = google_cloud_run_v2_service.web.name
-  }
-}
+# Domain mappings for capitalradarlive.com and www are not in Terraform: Cloud
+# Run only lets an identity that is a verified owner of the domain in Search
+# Console create them, and Search Console does not accept a service account as
+# an owner. The owner creates them once with gcloud (see infra/bootstrap/README.md).

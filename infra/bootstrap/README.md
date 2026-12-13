@@ -37,7 +37,25 @@ Optional settings: `REGION` (default `us-east1`), `GITHUB_REPO` and `GITHUB_REPO
 PROJECT_ID=capital-radar-live-<suffix> bash phase2.sh
 ```
 
-It then prints the two manual steps for the domain: verify `capitalradarlive.com` in Search Console (a TXT record at the registrar), and add `terraform-deployer` as a verified owner, which Cloud Run domain mapping requires.
+## Domain mappings (by hand, once)
+
+Cloud Run lets only a verified owner of a domain map it, and Search Console does not accept a service account as an owner, so these two mappings are not in Terraform. Run these yourself in Cloud Shell, signed in as the account that verified the domain, after Terraform has created the `web` service:
+
+```bash
+PROJECT_ID=capital-radar-live-<suffix>
+gcloud domains list-user-verified                 # capitalradarlive.com must be listed
+gcloud beta run domain-mappings create --service=web --domain=capitalradarlive.com \
+  --region=us-east1 --project="$PROJECT_ID"
+gcloud beta run domain-mappings create --service=web --domain=www.capitalradarlive.com \
+  --region=us-east1 --project="$PROJECT_ID"
+# The DNS records to add at the registrar:
+gcloud beta run domain-mappings describe --domain=capitalradarlive.com \
+  --region=us-east1 --project="$PROJECT_ID" --format='yaml(status.resourceRecords)'
+gcloud beta run domain-mappings describe --domain=www.capitalradarlive.com \
+  --region=us-east1 --project="$PROJECT_ID" --format='yaml(status.resourceRecords)'
+```
+
+If `capitalradarlive.com` is not listed, run `gcloud domains verify capitalradarlive.com` first and add the TXT record it gives you. Google issues the HTTPS certificates once the DNS records resolve, usually within an hour; `describe` shows the progress under `status.conditions`. The website redirects `www` to the main domain itself.
 
 ## Check
 

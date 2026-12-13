@@ -11,14 +11,14 @@ The Capital Radar Live website: [Astro](https://astro.build) with the Node adapt
 
 ## Pages
 
-| Path | Shows |
-| --- | --- |
-| `/` | Dashboard: headline numbers, filing activity, net buying by sector, most-added and most-exited stocks, latest filings |
+| Path                                   | Shows                                                                                                                                                 |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                    | Dashboard: headline numbers, filing activity, net buying by sector, most-added and most-exited stocks, latest filings                                 |
 | `/institutions`, `/institutions/{cik}` | Every tracked institution; one institution's position changes (tabs, paging), sector weights, filing history, CSV export at `/institutions/{cik}.csv` |
-| `/stocks`, `/stocks/{key}` | Every stock (sort, sector filter); one stock's tracked holders |
-| `/filings`, `/sectors` | 13F filings for a quarter; net flow by sector across quarters |
-| `/methodology`, `/how-i-built-this` | How the numbers are made and their limits; how the project was built |
-| `/search.json` | Entries for the search box (`/` focuses it) |
+| `/stocks`, `/stocks/{key}`             | Every stock (sort, sector filter); one stock's tracked holders                                                                                        |
+| `/filings`, `/sectors`                 | 13F filings for a quarter; net flow by sector across quarters                                                                                         |
+| `/methodology`, `/how-i-built-this`    | How the numbers are made and their limits; how the project was built                                                                                  |
+| `/search.json`                         | Entries for the search box (`/` focuses it)                                                                                                           |
 
 Every page takes `?q=YYYY-Qn` for an earlier quarter, and shows the data's as-of date, "Not investment advice" and a Methodology link.
 

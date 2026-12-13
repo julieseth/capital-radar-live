@@ -224,5 +224,17 @@ def test_key_numbers(tmp_path: Path) -> None:
 
     college_q3 = out / "2026-Q3/institutions/900030.json"
     assert not college_q3.exists()  # no Q3 filing, so no Q3 page and no false exits
+    stocks_q2 = load("2026-Q2/stocks_index.json")["stocks"]
+    values = [s["total_value_usd"] for s in stocks_q2]
+    assert values == sorted(values, reverse=True)  # largest positions first
+    for row in stocks_q2:  # the index repeats each stock page's totals
+        page = load(f"2026-Q2/stocks/{row['key']}.json")
+        assert {k: row[k] for k in page["totals"]} == page["totals"]
+    insts_q2 = {r["cik"]: r for r in load("2026-Q2/institutions_index.json")["institutions"]}
+    assert set(insts_q2) == {SOV, ENDOW, PENSION, WEALTH}
+    assert insts_q2[WEALTH]["table_missing"]
+    assert insts_q2[SOV]["headline"] == load("2026-Q2/institutions/900010.json")["headline"]
+    assert insts_q2[SOV]["last_filed_date"] == "2026-08-10"
+
     meta = load("meta.json")
     assert meta["quarters"] == ["2026-Q2", "2026-Q3"]

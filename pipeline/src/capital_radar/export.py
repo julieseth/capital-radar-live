@@ -4,7 +4,8 @@ Layout under the export directory:
 
     meta.json
     {YYYY-Qn}/overview.json, top_adds.json, top_exits.json, filings_feed.json,
-              summaries.json, institutions/{cik}.json, stocks/{key}.json
+              summaries.json, institutions/{cik}.json, stocks/{key}.json,
+              institutions_index.json, stocks_index.json (list pages and search)
 
 Output is deterministic: keys are sorted and rows have a stable order, so a
 rerun on the same data writes identical files (apart from meta.json's
@@ -460,10 +461,14 @@ class Exporter:
             ciks = sorted(
                 {f["cik"] for f in self._filings(q.period.isoformat())} & set(self.institutions)
             )
-            for cik in ciks:
-                put(f"{base}/institutions/{cik}.json", self.institution(cik, q))
-            for key, page in sorted(self.stocks(q).items()):
+            institutions = [self.institution(cik, q) for cik in ciks]
+            for page in institutions:
+                put(f"{base}/institutions/{page['cik']}.json", page)
+            put(f"{base}/institutions_index.json", institutions_index(institutions, q))
+            stocks = self.stocks(q)
+            for key, page in sorted(stocks.items()):
                 put(f"{base}/stocks/{key}.json", page)
+            put(f"{base}/stocks_index.json", stocks_index(stocks, q))
 
         put(
             "meta.json",
@@ -489,6 +494,44 @@ class Exporter:
         else:
             staging.rename(out_dir)
         return written
+
+
+def institutions_index(pages: Iterable[JSON], quarter: Quarter) -> JSON:
+    """One row per institution that filed for the quarter: its headline numbers."""
+    rows = []
+    for page in pages:
+        filed = [f for f in page["filings"] if f["quarter"] == quarter.label]
+        rows.append(
+            {
+                "cik": page["cik"],
+                "label": page["label"],
+                "category": page["category"],
+                "disclosed": page["disclosed"],
+                "compared": page["compared"],
+                "table_missing": page["table_missing"],
+                "last_filed_date": max(f["filed_date"] for f in filed) if filed else None,
+                "headline": page["headline"],
+            }
+        )
+    rows.sort(key=lambda r: (-r["headline"]["total_value_usd"], r["cik"]))
+    return {"quarter": quarter.label, "institutions": rows}
+
+
+def stocks_index(pages: Mapping[str, JSON], quarter: Quarter) -> JSON:
+    """Every stock page for the quarter with its totals, for lists and search."""
+    rows = [
+        {
+            "key": page["key"],
+            "ticker": page["ticker"],
+            "cusip": page["cusip"],
+            "name": page["name"],
+            "sector": page["sector"],
+            **page["totals"],
+        }
+        for page in pages.values()
+    ]
+    rows.sort(key=lambda r: (-r["total_value_usd"], r["key"]))
+    return {"quarter": quarter.label, "stocks": rows}
 
 
 # Rows are sqlite3.Row (database) or dicts (exported holders); both index by name.

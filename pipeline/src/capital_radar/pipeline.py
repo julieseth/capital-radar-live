@@ -34,8 +34,8 @@ from capital_radar.watchlist import Institution
 log = logging.getLogger(__name__)
 
 
-def fetch_json(client: SecClient, url: str) -> Mapping[str, Any]:
-    return loads(client.get(url))
+def fetch_json(client: SecClient, url: str, max_age: float | None = None) -> Mapping[str, Any]:
+    return loads(client.get(url, max_age=max_age))
 
 
 def sync_institutions(conn: sqlite3.Connection, institutions: Iterable[Institution]) -> None:
@@ -56,20 +56,25 @@ def fetch_filings(
     client: SecClient,
     institutions: Iterable[Institution],
     quarters: Iterable[Quarter],
+    *,
+    fresh: bool = False,
 ) -> int:
     """Download every new 13F-HR / 13F-HR/A for the given quarters.
 
     Each filing is committed in its own transaction, and filings already in
     the database are skipped, so an interrupted backfill resumes where it
-    stopped. Returns the number of new filings stored.
+    stopped. With `fresh`, each filer's submissions list is downloaded again
+    instead of read from the cache (scheduled runs: a filing was just seen in
+    the index or feed). Returns the number of new filings stored.
     """
+    max_age = 0.0 if fresh else None
     wanted = {q.period for q in quarters}
     known = {r[0] for r in conn.execute("SELECT accession FROM filings")}
     new = 0
     for inst in institutions:
         if inst.cik is None:
             continue
-        refs = list(iter_holdings_filings(inst.cik, lambda u: fetch_json(client, u)))
+        refs = list(iter_holdings_filings(inst.cik, lambda u: fetch_json(client, u, max_age)))
         for ref in refs:
             if ref.accession in known:
                 continue

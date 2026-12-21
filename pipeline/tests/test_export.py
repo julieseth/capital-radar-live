@@ -172,6 +172,14 @@ def test_export_is_deterministic(tmp_path: Path) -> None:
         assert path.read_bytes() == (tmp_path / "b" / path.relative_to(tmp_path / "a")).read_bytes()
 
 
+def test_in_progress_quarter_is_listed_but_not_the_default(tmp_path: Path) -> None:
+    export(sample_db(), [Q2, Q3], tmp_path, "2026-11-12T20:00:00+00:00", in_progress=Q3)
+    meta = json.loads((tmp_path / "meta.json").read_text())
+    assert meta["quarters"] == ["2026-Q2", "2026-Q3"]
+    assert meta["latest_quarter"] == "2026-Q2"
+    assert meta["in_progress_quarter"] == "2026-Q3"
+
+
 def test_key_numbers(tmp_path: Path) -> None:
     out = tmp_path / "exports"
     export_sample(out)

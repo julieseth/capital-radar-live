@@ -7,8 +7,10 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "defusedxml>=0.7.1",
+    "google-cloud-storage>=3.18.2",
     "httpx>=0.29.0",
     "python-dotenv>=1.2.4",
+    "tzdata>=2026.6",
 ]
 
 [project.scripts]
@@ -42,6 +44,11 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "ANN", "PT"]
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+# google-cloud-storage ships no type information; it is used only in storage.GcsBucket.
+[[tool.mypy.overrides]]
+module = ["google.cloud", "google.cloud.*", "google.api_core.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

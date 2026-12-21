@@ -1,0 +1,32 @@
+Description:           Daily Index of EDGAR Dissemination Feed by Form Type
+Last Data Received:    Dec 18, 2026
+Comments:              webmaster@sec.gov
+Anonymous FTP:         ftp://ftp.sec.gov/edgar/
+ 
+ 
+ 
+ 
+Form Type   Company Name                                                  CIK
+      Date Filed  File Name
+---------------------------------------------------------------------------------------------------------------------------------------------
+1-A POS          Olympic Group Inc                                             2129106     20261218    edgar/data/2129106/0001213900-26-130867.txt                                                
+1-A POS          Wahed Real Estate Fund I LLC                                  2092195     20261218    edgar/data/2092195/0002092195-26-000004.txt                                                
+1-A POS          Wellstreet Realty, Inc.                                       2041878     20261218    edgar/data/2041878/0001493152-26-057388.txt                                                
+13F-HR           MGUW GmbH                                                     2170193     20261218    edgar/data/2170193/0002170193-26-000001.txt                                                
+13F-HR           MGUW GmbH                                                     2170193     20261218    edgar/data/2170193/0002170193-26-000002.txt                                                
+13F-HR           MGUW GmbH                                                     2170193     20261218    edgar/data/2170193/0002170193-26-000003.txt                                                
+13F-HR           MGUW GmbH                                                     2170193     20261218    edgar/data/2170193/0002170193-26-000004.txt                                                
+13F-HR           MHOW GmbH                                                     2170047     20261218    edgar/data/2170047/0002170047-26-000001.txt                                                
+13F-HR           MHOW GmbH                                                     2170047     20261218    edgar/data/2170047/0002170047-26-000002.txt                                                
+13F-HR           MHOW GmbH                                                     2170047     20261218    edgar/data/2170047/0002170047-26-000003.txt                                                
+13F-HR           MHOW GmbH                                                     2170047     20261218    edgar/data/2170047/0002170047-26-000004.txt                                                
+13F-HR           TruAdvisors Financial, LLC                                    2170159     20261218    edgar/data/2170159/0002085853-26-001434.txt                                                
+13F-HR           TruAdvisors Financial, LLC                                    2170159     20261218    edgar/data/2170159/0002085853-26-001435.txt                                                
+13F-HR           TruAdvisors Financial, LLC                                    2170159     20261218    edgar/data/2170159/0002085853-26-001436.txt                                                
+13F-HR           TruAdvisors Financial, LLC                                    2170159     20261218    edgar/data/2170159/0002085853-26-001437.txt                                                
+13F-HR/A         PZENA INVESTMENT MANAGEMENT LLC                               1027796     20261218    edgar/data/1027796/0001027796-26-000066.txt                                                
+13F-HR/A         PZENA INVESTMENT MANAGEMENT LLC                               1027796     20261218    edgar/data/1027796/0001027796-26-000067.txt                                                
+13F-NT           Meusburger Guntram                                            2169823     20261218    edgar/data/2169823/0002169823-26-000001.txt                                                
+13F-NT           Meusburger Guntram                                            2169823     20261218    edgar/data/2169823/0002169823-26-000002.txt                                                
+13F-NT           Meusburger Guntram                                            2169823     20261218    edgar/data/2169823/0002169823-26-000003.txt                                                
+13F-NT           Meusburger Guntram                                            2169823     20261218    edgar/data/2169823/0002169823-26-000004.txt                                                

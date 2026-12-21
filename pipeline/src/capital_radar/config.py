@@ -24,6 +24,8 @@ class Settings:
     openfigi_api_key: str | None
     quarters: int
     data_dir: Path
+    # Where `cloud-run` keeps its state and publishes: gs://bucket or a local folder.
+    data_bucket: str | None = None
 
     @property
     def cache_dir(self) -> Path:
@@ -36,6 +38,12 @@ class Settings:
     @property
     def export_dir(self) -> Path:
         return self.data_dir / "exports"
+
+
+def _optional(value: str) -> str | None:
+    """An optional secret: empty or "none" (a placeholder in Secret Manager) means unset."""
+    value = value.strip()
+    return None if value.lower() in ("", "none") else value
 
 
 def load_settings(env_file: Path | None = None) -> Settings:
@@ -53,7 +61,8 @@ def load_settings(env_file: Path | None = None) -> Settings:
         raise ConfigError("QUARTERS must be at least 1")
     return Settings(
         sec_user_agent=user_agent,
-        openfigi_api_key=os.environ.get("OPENFIGI_API_KEY", "").strip() or None,
+        openfigi_api_key=_optional(os.environ.get("OPENFIGI_API_KEY", "")),
         quarters=quarters,
         data_dir=Path(os.environ.get("DATA_DIR", "./data")).expanduser().resolve(),
+        data_bucket=os.environ.get("DATA_BUCKET", "").strip() or None,
     )

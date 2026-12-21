@@ -1,4 +1,5 @@
 ---
+import { store } from "../lib/data";
 import { previousQuarter, quarterLabel } from "../lib/format";
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
   extra?: Record<string, string>;
 }
 const { quarters, current, action, extra = {} } = Astro.props;
+const inProgress = (await store.meta()).in_progress_quarter ?? null;
 ---
 
 <form class="period-form" method="get" action={action}>
@@ -19,7 +21,7 @@ const { quarters, current, action, extra = {} } = Astro.props;
     <select id="period" name="q">
       {[...quarters].reverse().map((q) => (
         <option value={q} selected={q === current}>
-          {quarterLabel(q)} vs {quarterLabel(previousQuarter(q))}
+          {`${quarterLabel(q)} vs ${quarterLabel(previousQuarter(q))}${q === inProgress ? " (in progress)" : ""}`}
         </option>
       ))}
     </select>

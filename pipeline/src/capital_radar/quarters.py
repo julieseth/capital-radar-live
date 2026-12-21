@@ -76,25 +76,38 @@ def latest_reported_quarter(today: date) -> Quarter:
     return quarter
 
 
-def display_quarters(n: int, today: date) -> list[Quarter]:
-    """The last n reported quarters, oldest first."""
+def in_progress_quarter(today: date) -> Quarter | None:
+    """The quarter that has ended but whose 13F deadline has not passed yet.
+
+    Its filings arrive over the 45 days after quarter end, so the site shows it
+    as "in progress" with however many institutions have filed so far.
+    """
+    ended = Quarter.containing(today).previous()
+    return ended if ended.filing_deadline >= today else None
+
+
+def display_quarters(n: int, today: date, *, in_progress: bool = True) -> list[Quarter]:
+    """The last n reported quarters, oldest first, then the in-progress quarter if any."""
     newest = latest_reported_quarter(today)
     out = [newest]
     while len(out) < n:
         out.append(out[-1].previous())
     out.reverse()
+    current = in_progress_quarter(today) if in_progress else None
+    if current is not None:
+        out.append(current)
     for quarter in out:
         check_period(quarter.period)
     return out
 
 
-def fetch_quarters(n: int, today: date) -> list[Quarter]:
-    """The n display quarters plus one baseline quarter before them, oldest first.
+def fetch_quarters(n: int, today: date, *, in_progress: bool = True) -> list[Quarter]:
+    """The display quarters plus one baseline quarter before them, oldest first.
 
     The baseline is fetched only so the oldest display quarter has a diff. It is
     dropped if it would fall before Q4 2022.
     """
-    shown = display_quarters(n, today)
+    shown = display_quarters(n, today, in_progress=in_progress)
     baseline = shown[0].previous()
     if baseline.period >= EARLIEST_PERIOD:
         return [baseline, *shown]

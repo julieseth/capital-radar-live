@@ -1,0 +1,9 @@
+# Allow-list: only what the image needs. Never the SEC cache, the database,
+# exports or .env files.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!watchlist.json
+**/__pycache__

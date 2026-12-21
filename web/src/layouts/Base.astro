@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 import { store } from "../lib/data";
-import { quarterLabel, timestamp } from "../lib/format";
+import { ago, quarterLabel, timestamp } from "../lib/format";
 
 export interface Crumb {
   label: string;
@@ -18,6 +18,10 @@ interface Props {
 const { title, description, crumbs, active } = Astro.props;
 const meta = await store.meta();
 const asOf = timestamp(meta.generated_at);
+const status = await store.status();
+const source = status?.checked_at
+  ? `Live from SEC EDGAR · checked ${ago(status.checked_at)}`
+  : "Snapshot from SEC EDGAR";
 const first = meta.quarters[0];
 const last = meta.quarters.at(-1);
 const range = first && last ? `${quarterLabel(first)} to ${quarterLabel(last)}` : "none";
@@ -35,7 +39,7 @@ const research = [
   { key: "ai", label: "AI Research", href: null },
 ];
 const platform = [
-  { key: "pipeline", label: "Data Pipeline", href: null },
+  { key: "pipeline", label: "Data Pipeline", href: "/pipeline" },
   { key: "methodology", label: "Methodology", href: "/methodology" },
   { key: "built", label: "How I Built This", href: "/how-i-built-this" },
 ];
@@ -146,7 +150,7 @@ const groups = [
           <span>
             {meta.institutions_tracked} institutions · {range}
           </span>
-          <span>Snapshot from SEC EDGAR</span>
+          <span>{source}</span>
         </div>
       </aside>
 

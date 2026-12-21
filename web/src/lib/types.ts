@@ -7,10 +7,31 @@ export type CategoryMix = Record<Category, number>;
 export interface Meta {
   data_version: number;
   generated_at: string;
+  /** The default quarter: the newest whose 13F deadline has passed. */
   latest_quarter: string | null;
+  /** Ended, but filings are still arriving; null outside those 45 days. */
+  in_progress_quarter?: string | null;
   quarters: string[];
   institutions_tracked: number;
   institutions: { cik: number; label: string; category: Category }[];
+}
+
+/** One scheduled pipeline run, from the bucket's current.json. */
+export interface PipelineRun {
+  started_at: string;
+  finished_at?: string;
+  mode: "daily" | "intraday";
+  status: "ok" | "failed";
+  new_filings?: number;
+  published?: string | null;
+  error?: string;
+}
+
+export interface PipelineStatus {
+  release: string;
+  generated_at: string;
+  checked_at: string | null;
+  runs: PipelineRun[];
 }
 
 export interface Headline {

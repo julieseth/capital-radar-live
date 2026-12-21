@@ -4,5 +4,6 @@ provider "google" {
 }
 
 # Phase 2: web.tf (Artifact Registry, the Cloud Run website, its service
-# accounts; domain mappings are made by hand, see web.tf). Phase 3 adds the pipeline job, scheduler, data
-# bucket, secrets and alerting.
+# accounts; domain mappings are made by hand, see web.tf).
+# Phase 3: pipeline.tf (the pipeline job, its schedule, the data bucket,
+# access to its secrets, and alerts).

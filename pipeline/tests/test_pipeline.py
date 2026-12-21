@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -29,6 +30,10 @@ ORIGINAL_Q2 = "000090001026000003"
 
 
 def fake_edgar(requests: list[str]) -> httpx.MockTransport:
+    return httpx.MockTransport(edgar_handler(requests))
+
+
+def edgar_handler(requests: list[str]) -> Callable[[httpx.Request], httpx.Response]:
     tables = {
         ORIGINAL_Q3: "infotable_ns.xml",
         AMENDMENT_Q3: "infotable_prefixed.xml",
@@ -56,7 +61,7 @@ def fake_edgar(requests: list[str]) -> httpx.MockTransport:
             return httpx.Response(200, content=fixture(tables[folder]))
         return httpx.Response(404)
 
-    return httpx.MockTransport(handler)
+    return handler
 
 
 @pytest.fixture

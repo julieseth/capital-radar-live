@@ -49,6 +49,21 @@ const last = meta.quarters.at(-1);
     </ul>
     <p>The website itself never contacts SEC; it renders data the pipeline has already exported.</p>
 
+    <h2>How the data is updated</h2>
+    <p>
+      A scheduled job checks SEC EDGAR every morning at 06:00 New York time, and every 2 hours on
+      weekdays in filing season (the three weeks before the 13F deadlines of Feb 14, May 15, Aug 14
+      and Nov 14). It fetches only new filings from the tracked institutions and publishes a
+      complete new copy of the data, which the site switches to in one step. If a run fails, the
+      site keeps the previous data. The <a href="/pipeline">Data Pipeline</a> page lists recent
+      runs.
+    </p>
+    <p>
+      A quarter appears as soon as it ends, marked "in progress", because 13F filings for it arrive
+      over the following 45 days. Until its deadline passes, its numbers cover only the institutions
+      that have filed so far, and the site opens on the latest complete quarter.
+    </p>
+
     <h2>Rules that change the numbers</h2>
     <ol>
       <li>

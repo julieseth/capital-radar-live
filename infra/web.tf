@@ -39,8 +39,8 @@ resource "google_artifact_registry_repository" "web" {
   }
 }
 
-# Identity the website runs as. It needs no roles in Phase 2: the data is
-# baked into the image. Phase 3 grants it read access to the data bucket.
+# Identity the website runs as. Its only access is reading the data bucket
+# (pipeline.tf).
 resource "google_service_account" "web_runtime" {
   account_id   = "web-runtime"
   display_name = "Website runtime (Cloud Run)"
@@ -73,6 +73,14 @@ resource "google_cloud_run_v2_service" "web" {
 
       ports {
         container_port = 8080
+      }
+      dynamic "env" {
+        # Read releases from the pipeline's bucket; without it, the snapshot in the image.
+        for_each = var.web_reads_bucket ? ["gs://${google_storage_bucket.data.name}"] : []
+        content {
+          name  = "DATA_BUCKET"
+          value = env.value
+        }
       }
       resources {
         limits = {

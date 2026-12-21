@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ago,
   day,
+  filingDeadline,
   pct,
   points,
   previousQuarter,
@@ -15,6 +17,21 @@ import {
 } from "../src/lib/format";
 
 describe("format", () => {
+  it("gives each quarter's 13F deadline, 45 days after quarter end", () => {
+    expect(filingDeadline("2026-Q4")).toBe("Feb 14, 2027");
+    expect(filingDeadline("2026-Q1")).toBe("May 15, 2026");
+    expect(filingDeadline("2026-Q2")).toBe("Aug 14, 2026");
+    expect(filingDeadline("2026-Q3")).toBe("Nov 14, 2026");
+  });
+
+  it("says how long ago the pipeline checked", () => {
+    const now = Date.parse("2026-12-21T12:00:00Z");
+    expect(ago("2026-12-21T11:59:30Z", now)).toBe("just now");
+    expect(ago("2026-12-21T11:35:00Z", now)).toBe("25 min ago");
+    expect(ago("2026-12-21T09:00:00Z", now)).toBe("3 h ago");
+    expect(ago("2026-12-18T12:00:00Z", now)).toBe("3 days ago");
+  });
+
   it("formats dollars compactly with a real minus sign", () => {
     expect(usd(4_200_000_000, true)).toBe("+$4.2B");
     expect(usd(-860_000_000, true)).toBe("−$860.0M");

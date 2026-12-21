@@ -202,6 +202,7 @@ describe("pages show the numbers in the JSON", () => {
       "/sectors",
       "/methodology",
       "/how-i-built-this",
+      "/pipeline",
       "/no-such-page",
     ]) {
       const { body, text: t } = await page(url);
@@ -209,6 +210,14 @@ describe("pages show the numbers in the JSON", () => {
       expect(t, url).toContain("Dec 12, 2026, 06:00 UTC"); // meta.generated_at
       expect(body, url).toContain('href="/methodology"');
     }
+  });
+
+  it("without the pipeline's bucket, the site says it serves a snapshot", async () => {
+    const home = await page("/");
+    expect(home.text).toContain("Snapshot · data as of Dec 12, 2026, 06:00 UTC");
+    const pipeline = await page("/pipeline");
+    expect(pipeline.text).toContain("This copy of the site serves a fixed snapshot");
+    expect(pipeline.text).toContain("No runs recorded yet.");
   });
 
   it("unknown things are 404s", async () => {

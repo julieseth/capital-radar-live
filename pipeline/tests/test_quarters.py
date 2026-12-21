@@ -10,6 +10,7 @@ from capital_radar.quarters import (
     check_period,
     display_quarters,
     fetch_quarters,
+    in_progress_quarter,
     latest_reported_quarter,
 )
 
@@ -58,3 +59,30 @@ def test_quarter_labels_round_trip() -> None:
     assert Quarter.parse("2026-Q3").period == date(2026, 9, 30)
     assert Quarter(2026, 1).previous() == Quarter(2025, 4)
     assert Quarter(2025, 4).next() == Quarter(2026, 1)
+
+
+def test_in_progress_quarter_between_quarter_end_and_deadline() -> None:
+    assert in_progress_quarter(date(2026, 12, 21)) is None
+    assert in_progress_quarter(date(2026, 12, 31)) is None  # Q4 has not ended yet
+    assert in_progress_quarter(date(2027, 1, 1)) == Quarter(2026, 4)
+    assert in_progress_quarter(date(2027, 2, 14)) == Quarter(2026, 4)  # deadline day
+    assert in_progress_quarter(date(2027, 2, 15)) is None
+
+
+def test_in_progress_quarter_is_shown_after_the_reported_ones() -> None:
+    today = date(2027, 1, 5)
+    assert [q.label for q in display_quarters(5, today)] == [
+        "2025-Q3",
+        "2025-Q4",
+        "2026-Q1",
+        "2026-Q2",
+        "2026-Q3",
+        "2026-Q4",
+    ]
+    assert [q.label for q in display_quarters(2, today, in_progress=False)] == [
+        "2026-Q2",
+        "2026-Q3",
+    ]
+    assert fetch_quarters(5, today)[0].label == "2025-Q2"
+    # Once the deadline passes, Q4 becomes the newest reported quarter.
+    assert [q.label for q in display_quarters(2, date(2027, 2, 15))] == ["2026-Q3", "2026-Q4"]

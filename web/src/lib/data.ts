@@ -1,22 +1,26 @@
 /**
- * Reads the pipeline's exported JSON from DATA_DIR. The site never contacts SEC.
+ * Reads the pipeline's exported JSON. The site never contacts SEC.
+ *
+ * The files come from a Source (see source.ts): an exports folder, or the
+ * pipeline's releases in Cloud Storage. The source is checked at most once a
+ * minute; when the data changes, a folder source's cache is emptied (a release
+ * source caches by content hash, so it needs no emptying).
  *
  * Parsed files are kept in a size-capped LRU cache (DATA_CACHE_MB, default 64).
  * Each entry is charged twice its file size: measured on the real exports, a
  * parsed file takes 0.8 to 1.3 times its size on the V8 heap, so the cache's
- * real footprint stays under its cap. meta.json is re-read at most once a
- * minute; when its generated_at changes (new data), the cache is emptied.
+ * real footprint stays under its cap. If the source cannot be reached, the last
+ * data read keeps being served.
  */
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-
 import { SizedLru } from "./lru";
+import { FolderSource, sourceFromEnv, type Source, type SourceState } from "./source";
 import type {
   FilingsFeed,
   Institution,
   InstitutionsIndex,
   Meta,
   Overview,
+  PipelineStatus,
   RankedStocks,
   Stock,
   StocksIndex,
@@ -32,45 +36,78 @@ const STOCK_KEY = /^[A-Z0-9][A-Z0-9.-]{0,39}$/;
 export class NotFound extends Error {}
 
 export class DataStore {
-  readonly dir: string;
+  readonly source: Source;
   readonly cache: SizedLru<unknown>;
-  #meta: { value: Meta; readAt: number } | null = null;
+  #state: { value: SourceState; meta: Meta; readAt: number } | null = null;
+  #pending: Promise<void> | null = null;
   #now: () => number;
 
-  constructor(dir: string, maxCacheBytes: number, now: () => number = Date.now) {
-    this.dir = path.resolve(dir);
+  constructor(source: Source | string, maxCacheBytes: number, now: () => number = Date.now) {
+    this.source = typeof source === "string" ? new FolderSource(source) : source;
     this.cache = new SizedLru(maxCacheBytes);
     this.#now = now;
   }
 
-  async #read<T>(rel: string): Promise<T | null> {
-    let text: string;
-    try {
-      text = await readFile(path.join(this.dir, rel), "utf8");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-      throw err;
-    }
+  async #load<T>(rel: string): Promise<T | null> {
+    const key = this.source.keyFor(rel);
+    if (key === null) return null;
+    const hit = this.cache.get(key);
+    if (hit !== undefined) return hit as T;
+    const text = await this.source.read(key);
+    if (text === null) return null;
     const value = JSON.parse(text) as T;
-    this.cache.set(rel, value, Buffer.byteLength(text) * COST_PER_BYTE);
+    this.cache.set(key, value, Buffer.byteLength(text) * COST_PER_BYTE);
     return value;
   }
 
   async #cached<T>(rel: string): Promise<T | null> {
-    await this.meta(); // drops the cache when the data has changed
-    const hit = this.cache.get(rel);
-    if (hit !== undefined) return hit as T;
-    return this.#read<T>(rel);
+    await this.#fresh();
+    return this.#load<T>(rel);
+  }
+
+  /** Re-checks the source at most once a minute; one check at a time. */
+  async #fresh(): Promise<void> {
+    if (this.#state && this.#now() - this.#state.readAt < META_TTL_MS) return;
+    this.#pending ??= this.#refresh().finally(() => {
+      this.#pending = null;
+    });
+    await this.#pending;
+  }
+
+  async #refresh(): Promise<void> {
+    const readAt = this.#now();
+    let value: SourceState;
+    try {
+      value = await this.source.refresh();
+    } catch (err) {
+      if (!this.#state) throw err;
+      // Keep serving the last data read; try again in a minute.
+      console.error("data source check failed:", err);
+      this.#state = { ...this.#state, readAt };
+      return;
+    }
+    const changed = this.#state?.value.version !== value.version;
+    if (changed && this.source.immutableKeys === false) this.cache.clear();
+    let meta = this.#state?.meta;
+    if (changed || !meta) {
+      // Kept here, outside the LRU cache, so it is never evicted.
+      const key = this.source.keyFor("meta.json");
+      const text = key === null ? null : await this.source.read(key);
+      if (text === null) throw new Error("the data has no meta.json");
+      meta = JSON.parse(text) as Meta;
+    }
+    this.#state = { value, meta, readAt };
   }
 
   async meta(): Promise<Meta> {
-    const now = this.#now();
-    if (this.#meta && now - this.#meta.readAt < META_TTL_MS) return this.#meta.value;
-    const text = await readFile(path.join(this.dir, "meta.json"), "utf8");
-    const value = JSON.parse(text) as Meta;
-    if (this.#meta && this.#meta.value.generated_at !== value.generated_at) this.cache.clear();
-    this.#meta = { value, readAt: now };
-    return value;
+    await this.#fresh();
+    return this.#state!.meta;
+  }
+
+  /** The pipeline's run log, when the data comes from its bucket. */
+  async status(): Promise<PipelineStatus | null> {
+    await this.#fresh();
+    return this.#state!.value.status;
   }
 
   /** The requested quarter if the data has it, otherwise the latest. */
@@ -138,6 +175,6 @@ export class DataStore {
 const cacheMb = Number(process.env["DATA_CACHE_MB"] ?? "64");
 
 export const store = new DataStore(
-  process.env["DATA_DIR"] ?? "data",
+  sourceFromEnv(process.env),
   (Number.isFinite(cacheMb) && cacheMb > 0 ? cacheMb : 64) * 1024 * 1024,
 );

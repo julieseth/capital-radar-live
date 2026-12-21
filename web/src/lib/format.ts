@@ -67,6 +67,27 @@ export function quarterEnd(q: string): string {
   return ["Mar 31", "Jun 30", "Sep 30", "Dec 31"][n - 1] ?? q;
 }
 
+/** The 13F deadline for a quarter: 45 days after quarter end, as "Feb 14, 2027". */
+export function filingDeadline(q: string): string {
+  const [yearText, part] = q.split("-Q");
+  const n = Number(part);
+  const end = new Date(Date.UTC(Number(yearText), n * 3, 0)); // last day of the quarter
+  end.setUTCDate(end.getUTCDate() + 45);
+  return day(end.toISOString(), true);
+}
+
+/** Time since an ISO timestamp, as "just now", "25 min ago", "3 h ago" or "2 days ago". */
+export function ago(iso: string, now: number = Date.now()): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return iso;
+  const minutes = Math.max(0, Math.floor((now - t) / 60_000));
+  if (minutes < 2) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "2026-11-14" -> "Nov 14" (or "Nov 14, 2026" with the year). */

@@ -1,0 +1,109 @@
+---
+import Base from "../layouts/Base.astro";
+import { store } from "../lib/data";
+import { ago, count, timestamp } from "../lib/format";
+
+const meta = await store.meta();
+const status = await store.status();
+const runs = status?.runs ?? [];
+const MODE = { daily: "Morning check", intraday: "Intraday check" } as const;
+const caption = `The last ${runs.length} pipeline runs, newest first`;
+---
+
+<Base
+  title="Data Pipeline"
+  description="How Capital Radar Live checks SEC EDGAR for new 13F filings, and its recent runs."
+  crumbs={[{ label: "Data Pipeline" }]}
+  active="pipeline"
+>
+  <section class="page-head" aria-labelledby="page-title">
+    <div>
+      <h1 class="headline" id="page-title">
+        Data pipeline
+        <span class="dim">How the data stays current.</span>
+      </h1>
+      <p class="lede">
+        {status?.checked_at
+          ? `Last checked ${ago(status.checked_at)} (${timestamp(status.checked_at)}). The data is as of ${timestamp(meta.generated_at)}.`
+          : `This copy of the site serves a fixed snapshot, as of ${timestamp(meta.generated_at)}. The run log appears here once the site reads from the pipeline.`}
+      </p>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <article class="card prose">
+      <h2>Schedule</h2>
+      <ul>
+        <li>
+          <strong>Every morning at 06:00 New York time</strong>, the pipeline reads EDGAR's daily
+          index for the past week and looks for 13F-HR and 13F-HR/A filings from the{" "}
+          {meta.institutions_tracked} tracked institutions.
+        </li>
+        <li>
+          <strong>Every 2 hours from 08:00 to 22:00 on weekdays in filing season</strong> (the three
+          weeks before the 13F deadlines of Feb 14, May 15, Aug 14 and Nov 14), it also reads
+          EDGAR's latest-filings feed, so a new filing shows here within hours.
+        </li>
+      </ul>
+      <h2>What a run does</h2>
+      <ol>
+        <li>Compares the filings it finds with the ones it already has.</li>
+        <li>
+          Downloads only the new ones, applies amendments and recomputes the quarter-over-quarter
+          changes.
+        </li>
+        <li>
+          Publishes a complete new release of the data. The site switches to it in one step, so a
+          run that fails part-way leaves the previous data in place, and a failure raises an alert.
+        </li>
+        <li>When nothing is new, it changes nothing and stops within seconds.</li>
+      </ol>
+      <p>
+        It runs as a Cloud Run job started by Cloud Scheduler, keeps its data in Cloud Storage, and
+        never sends more than 8 requests a second to SEC. The <a href="/methodology">Methodology</a>
+        page explains how the numbers are made.
+      </p>
+    </article>
+
+    <section class="card" aria-labelledby="runs-title">
+      <h2 class="card-title" id="runs-title">
+        Recent runs
+      </h2>
+      {runs.length === 0 ? (
+        <p class="muted">No runs recorded yet.</p>
+      ) : (
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">{caption}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Started (UTC)</th>
+                <th scope="col">Run</th>
+                <th scope="col" class="r">
+                  New filings
+                </th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((r) => (
+                <tr>
+                  <td class="mono">{timestamp(r.started_at).replace(" UTC", "")}</td>
+                  <td>{MODE[r.mode] ?? r.mode}</td>
+                  <td class="r mono">{r.status === "ok" ? count(r.new_filings ?? 0) : "–"}</td>
+                  <td>
+                    {r.status === "failed"
+                      ? "Failed; previous data kept"
+                      : r.published
+                        ? "Published new data"
+                        : "No changes"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+</Base>

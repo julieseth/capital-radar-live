@@ -1,0 +1,15 @@
+---
+import { filingDeadline, quarterLabel } from "../lib/format";
+
+interface Props {
+  quarter: string;
+  filed: number;
+  tracked: number;
+}
+const { quarter, filed, tracked } = Astro.props;
+const text = `${quarterLabel(quarter)} is in progress: ${filed} of ${tracked} institutions have filed so far. Its 13F filings are due by ${filingDeadline(quarter)}, and the numbers will change as more arrive.`;
+---
+
+<p class="notice notice-info" role="note">
+  {text}
+</p>

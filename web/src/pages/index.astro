@@ -1,6 +1,7 @@
 ---
 import CategoryLegend from "../components/CategoryLegend.astro";
 import FilingActivity from "../components/FilingActivity.astro";
+import InProgressNote from "../components/InProgressNote.astro";
 import MixBar from "../components/MixBar.astro";
 import PeriodPicker from "../components/PeriodPicker.astro";
 import SectorFlows from "../components/SectorFlows.astro";
@@ -10,6 +11,7 @@ import Base from "../layouts/Base.astro";
 import { store } from "../lib/data";
 import {
   CATEGORY_LABELS,
+  ago,
   count,
   day,
   previousQuarter,
@@ -36,16 +38,20 @@ const link = (href: string) => withQuarter(href, q, meta.latest_quarter);
 const label = quarterLabel(q);
 const latestFilings = feed.filings.slice(0, 6);
 const briefing = summaries.quarter_summary;
+const status = await store.status();
+const syncText = status?.checked_at
+  ? `Live · checked ${ago(status.checked_at)} · data as of ${timestamp(meta.generated_at)}`
+  : `Snapshot · data as of ${timestamp(meta.generated_at)}`;
 ---
 
 <Base title="Overview" crumbs={[{ label: "Overview" }]} active="overview">
   <section class="page-head" aria-labelledby="page-title">
     <div>
       <div class="pills">
-        <span class="pill">
-          <span class="dot" aria-hidden="true"></span>Snapshot · data as of{" "}
-          {timestamp(meta.generated_at)}
-        </span>
+        <a class="pill" href="/pipeline">
+          <span class="dot" aria-hidden="true"></span>
+          {syncText}
+        </a>
       </div>
       <h1 class="headline" id="page-title">
         What long-term money
@@ -55,6 +61,13 @@ const briefing = summaries.quarter_summary;
         Quarter-over-quarter 13F changes from {meta.institutions_tracked} sovereign wealth funds,
         public pensions, endowments and foundations, pulled straight from SEC EDGAR.
       </p>
+      {q === meta.in_progress_quarter && (
+        <InProgressNote
+          quarter={q}
+          filed={h.institutions_filed}
+          tracked={overview.institutions_tracked}
+        />
+      )}
     </div>
     <PeriodPicker quarters={meta.quarters} current={q} action="/" />
   </section>

@@ -418,6 +418,12 @@ p {
   gap: 8px;
   margin-bottom: 14px;
 }
+a.pill {
+  text-decoration: none;
+}
+a.pill:hover {
+  color: var(--text);
+}
 .pill {
   display: inline-flex;
   align-items: center;
@@ -777,6 +783,11 @@ td .num {
 }
 .notice strong {
   color: var(--text);
+}
+.notice-info {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  margin: 14px 0 0;
 }
 
 .list {

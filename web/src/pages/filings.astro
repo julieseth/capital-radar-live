@@ -1,4 +1,5 @@
 ---
+import InProgressNote from "../components/InProgressNote.astro";
 import PeriodPicker from "../components/PeriodPicker.astro";
 import Base from "../layouts/Base.astro";
 import { store } from "../lib/data";
@@ -10,6 +11,7 @@ const feed = await store.filings(q);
 const label = quarterLabel(q);
 const caption = `13F filings for ${label}, newest first`;
 const amendments = feed.filings.filter((f) => f.form.endsWith("/A")).length;
+const filers = new Set(feed.filings.map((f) => f.cik)).size;
 ---
 
 <Base title="13F Filings" crumbs={[{ label: "13F Filings" }]} active="filings">
@@ -26,6 +28,9 @@ const amendments = feed.filings.filter((f) => f.form.endsWith("/A")).length;
         {amendments > 0 && ` ${amendments} of them are amendments.`} Each links to the filing on SEC
         EDGAR.
       </p>
+      {q === meta.in_progress_quarter && (
+        <InProgressNote quarter={q} filed={filers} tracked={meta.institutions_tracked} />
+      )}
     </div>
     <PeriodPicker quarters={meta.quarters} current={q} action="/filings" />
   </section>

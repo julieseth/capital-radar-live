@@ -57,6 +57,40 @@ gcloud beta run domain-mappings describe --domain=www.capitalradarlive.com \
 
 If `capitalradarlive.com` is not listed, run `gcloud domains verify capitalradarlive.com` first and add the TXT record it gives you. Google issues the HTTPS certificates once the DNS records resolve, usually within an hour; `describe` shows the progress under `status.conditions`. The website redirects `www` to the main domain itself.
 
+## Phase 3 additions
+
+`phase3.sh` turns on the Cloud Scheduler, Secret Manager and Cloud Monitoring APIs, gives `terraform-deployer` the roles Terraform needs for the pipeline (`storage.admin`, `secretmanager.admin`, `cloudscheduler.admin`, `monitoring.alertPolicyEditor`), and creates the job's two secrets, asking for their values without showing them:
+
+- `sec-user-agent`: "Capital Radar Live <contact email>", sent to SEC on every request.
+- `openfigi-api-key`: a free key from openfigi.com, or `none`.
+
+Run it once in Cloud Shell, before the Phase 3 Terraform plan (the plan reads the secrets):
+
+```bash
+PROJECT_ID=capital-radar-live-<suffix> bash phase3.sh
+```
+
+Then create the email channel for alerts and send its name (`projects/.../notificationChannels/<number>`) to be set as the repository variable `GCP_ALERT_CHANNEL`:
+
+```bash
+gcloud beta monitoring channels create --project="$PROJECT_ID" \
+  --type=email --display-name="Capital Radar alerts" --channel-labels=email_address=<your email>
+```
+
+After the apply and the first pipeline deploy, start the first run (a full download of 5 quarters, 15 to 30 minutes):
+
+```bash
+gcloud run jobs execute pipeline --region=us-east1 --project="$PROJECT_ID" \
+  --args=cloud-run,--mode,daily --wait
+```
+
+To check that a failure sends an alert (the site keeps its data):
+
+```bash
+gcloud run jobs execute pipeline --region=us-east1 --project="$PROJECT_ID" \
+  --args=cloud-run,--mode,daily,--fail-for-alert-test --wait
+```
+
 ## Check
 
 ```bash

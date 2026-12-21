@@ -1,0 +1,63 @@
+name: Deploy pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pipeline/src/**"
+      - "pipeline/pyproject.toml"
+      - "pipeline/uv.lock"
+      - "pipeline/watchlist.json"
+      - "pipeline/Dockerfile"
+      - ".github/workflows/deploy-pipeline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-pipeline
+  cancel-in-progress: false
+
+env:
+  REGION: us-east1
+  JOB: pipeline
+
+jobs:
+  deploy:
+    # Skipped until Terraform has created the deployer and the repo variable is set.
+    if: github.ref == 'refs/heads/main' && vars.GCP_PIPELINE_DEPLOY_SA != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_PIPELINE_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Build and push the image
+        id: image
+        run: |
+          image="$REGION-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/pipeline/job:${GITHUB_SHA}"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --pull --build-arg PIPELINE_VERSION="$GITHUB_SHA" -t "$image" pipeline
+          docker run --rm "$image" cloud-run --help >/dev/null
+          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      # The next scheduled run uses the new image. A new version republishes
+      # the data once, so export changes reach the site.
+      - name: Point the job at the new image
+        run: |
+          gcloud run jobs update "$JOB" \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "$REGION" \
+            --image "${{ steps.image.outputs.image }}" \
+            --quiet
+          deployed=$(gcloud run jobs describe "$JOB" --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "$REGION" --format='value(template.template.containers[0].image)')
+          test "$deployed" = "${{ steps.image.outputs.image }}"
+          echo "job $JOB now runs $deployed"

@@ -34,6 +34,15 @@ jobs:
         run: uv run mypy
       - name: Test
         run: uv run pytest
+      - name: Container builds and runs
+        run: |
+          docker build --build-arg PIPELINE_VERSION="$GITHUB_SHA" -t crl-pipeline:ci .
+          docker run --rm crl-pipeline:ci cloud-run --help
+          # The watchlist and the Cloud Storage client load inside the image.
+          docker run --rm --entrypoint python crl-pipeline:ci -c \
+            "from capital_radar import watchlist, storage; import google.cloud.storage; \
+          n = len(watchlist.resolved(watchlist.load())); assert n == 55, n; print(n, 'institutions')"
+          test "$(docker run --rm --entrypoint id crl-pipeline:ci -u)" != "0"
 
   web:
     runs-on: ubuntu-latest

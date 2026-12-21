@@ -18,3 +18,20 @@ variable "wif_provider" {
     error_message = "wif_provider must look like projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>."
   }
 }
+
+variable "alert_channel" {
+  description = "Monitoring notification channel for pipeline alerts (repo variable GCP_ALERT_CHANNEL), created by hand. Empty: no alert policies."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.alert_channel == "" || can(regex("^projects/[^/]+/notificationChannels/[0-9]+$", var.alert_channel))
+    error_message = "alert_channel must look like projects/<project>/notificationChannels/<number>."
+  }
+}
+
+variable "web_reads_bucket" {
+  description = "Serve the website from the pipeline's data bucket instead of the snapshot baked into its image. Turn on after the first pipeline run has published."
+  type        = bool
+  default     = false
+}

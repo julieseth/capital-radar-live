@@ -99,16 +99,22 @@ class SecClient:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def _fresh(self, path: Path, url: str) -> bool:
+    def _fresh(self, path: Path, url: str, max_age: float | None) -> bool:
         if not path.exists():
             return False
-        if is_permanent(url):
+        if max_age is None and is_permanent(url):
             return True
-        return self._clock() - path.stat().st_mtime < INDEX_TTL_SECONDS
+        limit = INDEX_TTL_SECONDS if max_age is None else max_age
+        return self._clock() - path.stat().st_mtime < limit
 
-    def get(self, url: str) -> bytes:
+    def get(self, url: str, *, max_age: float | None = None) -> bytes:
+        """The response body, from the cache when it is fresh enough.
+
+        max_age overrides the default policy (permanent for filing documents,
+        12 hours otherwise); 0 always downloads. The response is cached either way.
+        """
         path = cache_path(self.cache_dir, url)
-        if self._fresh(path, url):
+        if self._fresh(path, url, max_age):
             return path.read_bytes()
         data = self._download(url)
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -82,7 +82,7 @@ def check_file(rel: str, data: bytes, forbidden: Iterable[bytes]) -> list[str]:
     return problems
 
 
-def _entries(export_dir: Path) -> list[tuple[str, Path]]:
+def list_entries(export_dir: Path) -> list[tuple[str, Path]]:
     out: list[tuple[str, Path]] = []
     problems: list[str] = []
     for path in sorted(export_dir.rglob("*")):
@@ -106,7 +106,7 @@ def build(export_dir: Path, out: Path, user_agent: str | None) -> Snapshot:
     if not (export_dir / "meta.json").is_file():
         raise SnapshotError(f"{export_dir} has no meta.json: run the pipeline first")
     forbidden = [user_agent.encode()] if user_agent else []
-    entries = _entries(export_dir)
+    entries = list_entries(export_dir)
     problems: list[str] = []
     blobs: list[tuple[str, bytes]] = []
     for rel, path in entries:

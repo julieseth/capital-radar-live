@@ -125,9 +125,15 @@ def _week_start(day: str) -> str:
 
 
 class Exporter:
-    def __init__(self, conn: sqlite3.Connection, quarters: list[Quarter]) -> None:
+    def __init__(
+        self,
+        conn: sqlite3.Connection,
+        quarters: list[Quarter],
+        in_progress: Quarter | None = None,
+    ) -> None:
         self.conn = conn
         self.quarters = quarters
+        self.in_progress = in_progress if in_progress in quarters else None
         self.institutions = _institutions(conn)
         self.securities = load_securities(conn)
         self.rows_value = {
@@ -475,7 +481,12 @@ class Exporter:
             {
                 "data_version": DATA_VERSION,
                 "generated_at": generated_at,
-                "latest_quarter": shown[-1].label if shown else None,
+                # The default quarter: the newest whose filing deadline has passed.
+                "latest_quarter": next(
+                    (q.label for q in reversed(shown) if q != self.in_progress), None
+                ),
+                # Ended, but filings are still arriving (shown with "N of M filed").
+                "in_progress_quarter": self.in_progress.label if self.in_progress else None,
                 "quarters": [q.label for q in shown],
                 "institutions_tracked": len(self.institutions),
                 "institutions": [
@@ -559,7 +570,11 @@ def _is_sell(row: RowLike) -> bool:
 
 
 def export(
-    conn: sqlite3.Connection, quarters: Iterable[Quarter], out_dir: Path, generated_at: str
+    conn: sqlite3.Connection,
+    quarters: Iterable[Quarter],
+    out_dir: Path,
+    generated_at: str,
+    in_progress: Quarter | None = None,
 ) -> list[Path]:
     """Write exports for the display quarters (the baseline quarter gets no folder)."""
-    return Exporter(conn, list(quarters)).write(out_dir, generated_at)
+    return Exporter(conn, list(quarters), in_progress).write(out_dir, generated_at)

@@ -11,7 +11,8 @@ from capital_radar.quarters import Quarter
 
 HOLDINGS_FORMS = frozenset({"13F-HR", "13F-HR/A"})
 
-_TAIL = re.compile(r"\s+(\d{1,10})\s+(\d{4}-\d{2}-\d{2})\s+(\S+)\s*$")
+# The full index writes dates as YYYY-MM-DD, the daily index as YYYYMMDD.
+_TAIL = re.compile(r"\s+(\d{1,10})\s+(\d{4}-?\d{2}-?\d{2})\s+(\S+)\s*$")
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,11 @@ class IndexEntry:
     cik: int
     filed: date
     path: str
+
+
+def _date(value: str) -> date:
+    digits = value.replace("-", "")
+    return date(int(digits[:4]), int(digits[4:6]), int(digits[6:]))
 
 
 def form_index_url(quarter: Quarter) -> str:
@@ -46,6 +52,6 @@ def parse_form_index(
             form=form,
             company=rest[: match.start()].strip(),
             cik=int(match.group(1)),
-            filed=date.fromisoformat(match.group(2)),
+            filed=_date(match.group(2)),
             path=match.group(3),
         )

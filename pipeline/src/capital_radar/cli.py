@@ -1,17 +1,20 @@
-"""Command line: `capital-radar resolve | fetch | diff | export | run | snapshot`."""
+"""Command line: `capital-radar resolve | fetch | diff | export | run | snapshot | cloud-run`."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import os
 import sqlite3
 import sys
 import time
 from collections.abc import Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from capital_radar import db, watchlist
+from capital_radar.cloud import CloudRun
 from capital_radar.config import ConfigError, Settings, load_settings
 from capital_radar.edgar.form_index import IndexEntry, form_index_url, parse_form_index
 from capital_radar.export import export
@@ -29,11 +32,13 @@ from capital_radar.quarters import (
     Quarter,
     display_quarters,
     fetch_quarters,
+    in_progress_quarter,
     latest_reported_quarter,
 )
 from capital_radar.resolve import collect_filers, format_table, resolve
 from capital_radar.snapshot import SnapshotError
 from capital_radar.snapshot import build as build_snapshot
+from capital_radar.storage import open_bucket
 
 log = logging.getLogger("capital_radar")
 
@@ -117,7 +122,9 @@ def cmd_export(settings: Settings, args: argparse.Namespace) -> int:
     _, shown = _quarters(settings, args)
     conn = db.connect(settings.db_path)
     with db.run_record(conn, "export"):
-        files = export(conn, shown, settings.export_dir, db.now_iso())
+        files = export(
+            conn, shown, settings.export_dir, db.now_iso(), in_progress_quarter(args.today)
+        )
     print(f"wrote {len(files)} files to {settings.export_dir}")
     return 0
 
@@ -139,7 +146,9 @@ def cmd_run(settings: Settings, args: argparse.Namespace) -> int:
         # securities are mapped before changes are computed.
         _map(settings, conn, client)
         print(f"changes: {compute_changes(conn, fetch_qs)}")
-        files = export(conn, shown, settings.export_dir, db.now_iso())
+        files = export(
+            conn, shown, settings.export_dir, db.now_iso(), in_progress_quarter(args.today)
+        )
         print(
             f"wrote {len(files)} files to {settings.export_dir} "
             f"({', '.join(q.label for q in shown)}; baseline {fetch_qs[0].label}) "
@@ -158,6 +167,50 @@ def cmd_snapshot(settings: Settings, args: argparse.Namespace) -> int:
     print(f"wrote {snap.path} ({snap.files} files, {snap.size:,} bytes)")
     print(f"sha256 {snap.sha256}")
     return 0
+
+
+def cmd_cloud_run(settings: Settings, args: argparse.Namespace) -> int:
+    """One scheduled run in the cloud (or against a local folder as the bucket)."""
+    if not settings.data_bucket:
+        print("error: DATA_BUCKET must be set (gs://<bucket> or a local folder)", file=sys.stderr)
+        return 2
+    tracked = watchlist.resolved(watchlist.load(args.watchlist))
+    with _client(settings) as client:
+        job = CloudRun(
+            settings=settings,
+            bucket=open_bucket(settings.data_bucket),
+            sec=client,
+            figi_factory=lambda: FigiClient(settings.openfigi_api_key),
+            tracked=tracked,
+            mode=args.mode,
+            now=datetime.now(UTC),
+            version=os.environ.get("PIPELINE_VERSION", "dev"),
+            republish=args.republish,
+            fail_for_alert_test=args.fail_for_alert_test,
+        )
+        outcome = job.run()
+        log.warning(
+            "run finished: %s, new filings %d, published %s, SEC requests %d",
+            outcome.status,
+            outcome.new_filings,
+            outcome.published or "nothing",
+            client.network_requests,
+        )
+    return 0
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line, with the `severity` field Cloud Logging reads."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "severity": record.levelname,
+            "message": record.getMessage(),
+            "logger": record.name,
+        }
+        if record.exc_info:
+            entry["exception"] = self.formatException(record.exc_info)
+        return json.dumps(entry)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -190,6 +243,18 @@ def build_parser() -> argparse.ArgumentParser:
         )
         p.set_defaults(func=func)
 
+    p = sub.add_parser("cloud-run", help="one scheduled run: check EDGAR, publish to DATA_BUCKET")
+    p.add_argument("--mode", choices=("daily", "intraday"), required=True)
+    p.add_argument(
+        "--republish", action="store_true", help="check every institution and publish anyway"
+    )
+    p.add_argument(
+        "--fail-for-alert-test",
+        action="store_true",
+        help="fail on purpose after checking EDGAR, to test the failure alert",
+    )
+    p.set_defaults(func=cmd_cloud_run)
+
     p = sub.add_parser("snapshot", help="package the JSON exports for the website, checked")
     p.add_argument("--out", type=Path, default=Path("exports.tar.gz"), help="tarball to write")
     p.set_defaults(func=cmd_snapshot)
@@ -198,10 +263,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    logging.basicConfig(
-        level=logging.INFO if args.verbose else logging.WARNING,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    level = logging.INFO if args.verbose else logging.WARNING
+    if os.environ.get("LOG_FORMAT") == "json":
+        # In Cloud Run: what each run checked and published, but not every HTTP request.
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(JsonFormatter())
+        logging.basicConfig(level=logging.INFO, handlers=[handler])
+        logging.getLogger("httpx").setLevel(logging.WARNING)
+    else:
+        logging.basicConfig(level=level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
         settings = load_settings()
     except ConfigError as exc:
